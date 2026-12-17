@@ -34,6 +34,21 @@ export type PaymentStatus = 'pending' | 'verified' | 'rejected';
 
 export type PaymentState = 'Lunas' | 'Belum lunas';
 
+export type HostRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface HostRequest {
+  request_id: number;
+  user_id: number;
+  reason: string | null;
+  status: HostRequestStatus;
+  reviewed_by: number | null;
+  created_at: string;
+  reviewed_at: string | null;
+  user_name?: string;
+  user_email?: string;
+  user_phone?: string;
+}
+
 // --- Core Tables ---
 
 export interface User {

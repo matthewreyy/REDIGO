@@ -32,11 +32,23 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [asHost, setAsHost] = useState(false);
+  const [hostReason, setHostReason] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = await registerAndLogin({ name, email, password });
+    if (password.length < 6) {
+      setErrorMessage('Password minimal harus terdiri dari 6 karakter.');
+      return;
+    }
+    const result = await registerAndLogin({
+      name,
+      email,
+      password,
+      as_host: asHost,
+      host_reason: asHost ? hostReason : undefined,
+    });
     if (!result.ok) {
       setErrorMessage(result.error ?? 'Gagal membuat akun baru.');
       return;
@@ -168,15 +180,52 @@ export function RegisterPage() {
                   id="register-password"
                   type="password"
                   required
+                  minLength={6}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="Buat password"
+                  placeholder="Minimal 6 karakter"
                   className="w-full px-5 py-3.5 rounded-full bg-surface shadow-pill border border-transparent focus:border-volt focus:outline-none focus:ring-2 focus:ring-volt text-sm font-medium text-ink placeholder:text-ink/35 transition-shadow"
                 />
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <label className="inline-flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={asHost}
+                    onChange={(e) => setAsHost(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded accent-emerald-brand cursor-pointer"
+                  />
+                  <span className="text-xs sm:text-sm font-medium text-ink/80 leading-snug">
+                    Ajukan juga sebagai Host{' '}
+                    <span className="text-ink/55 font-normal">
+                      (menunggu konfirmasi admin)
+                    </span>
+                  </span>
+                </label>
+
+                {asHost && (
+                  <div className="flex flex-col gap-1.5 pl-6">
+                    <label
+                      htmlFor="register-host-reason"
+                      className="text-[11px] font-bold uppercase tracking-wider text-ink/50"
+                    >
+                      Komunitas / Alasan (Opsional)
+                    </label>
+                    <input
+                      id="register-host-reason"
+                      type="text"
+                      value={hostReason}
+                      onChange={(e) => setHostReason(e.target.value)}
+                      placeholder="Contoh: Rutin mengadakan mabar di GOR Platinum"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-surface shadow-pill border border-transparent focus:border-volt focus:outline-none focus:ring-2 focus:ring-volt text-xs sm:text-sm font-medium text-ink placeholder:text-ink/35 transition-shadow"
+                    />
+                  </div>
+                )}
               </div>
 
               {errorMessage && (

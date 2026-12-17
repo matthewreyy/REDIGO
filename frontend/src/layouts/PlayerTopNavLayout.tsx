@@ -4,16 +4,13 @@ import {
   CalendarCheck,
   ChevronDown,
   Compass,
-  CreditCard,
   Home,
   LogOut,
-  RotateCcw,
   User as UserIcon,
 } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
-import { useRedigo } from '../context/RedigoContext';
 import { ROLE_LABELS, ROLE_ROUTES } from '../data/mock';
 import type { RoleName } from '../types/redigo';
 import { getInitials } from '../utils/format';
@@ -37,11 +34,11 @@ const MOBILE_BOTTOM_NAV = [
   { to: '/player/profile', label: 'Profile', icon: UserIcon, end: false },
 ];
 
-const QUICK_DEMO_PLAYERS = [
-  { userId: 1, name: 'Andi Pratama', note: 'Lunas Rp 35.000' },
-  { userId: 3, name: 'Citra Lestari', note: 'Cicilan & Pending' },
-  { userId: 5, name: 'Eko Wijaya', note: 'Belum bayar Rp 35.000' },
-  { userId: 2, name: 'Budi Santoso', note: 'Multi-Role Player + Host' },
+const DEMO_ACCOUNTS = [
+  { name: 'Andi Pratama', email: 'andi@mail.com', roleLabel: 'Player' },
+  { name: 'Budi Santoso', email: 'budi@mail.com', roleLabel: 'Player + Host' },
+  { name: 'Dewi Anggraini', email: 'dewi@mail.com', roleLabel: 'GOR Manager' },
+  { name: 'Admin Redigo', email: 'admin@redigo.id', roleLabel: 'Admin' },
 ];
 
 export function PlayerTopNavLayout({
@@ -49,9 +46,9 @@ export function PlayerTopNavLayout({
   children,
 }: PlayerTopNavLayoutProps) {
   const navigate = useNavigate();
-  const { session, switchActiveRole, switchDemoUser, logout } = useAuth();
-  const { resetDemoData } = useRedigo();
+  const { session, switchActiveRole, switchDemoAccount, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switchingEmail, setSwitchingEmail] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,9 +75,14 @@ export function PlayerTopNavLayout({
     }
   };
 
-  const handleSwitchDemoPlayer = (userId: number) => {
+  const handleSwitchDemoAccount = async (email: string) => {
+    setSwitchingEmail(email);
+    const res = await switchDemoAccount(email);
+    setSwitchingEmail(null);
     setMenuOpen(false);
-    switchDemoUser(userId, 'player');
+    if (res.ok && res.session) {
+      navigate(ROLE_ROUTES[res.session.active_role], { replace: true });
+    }
   };
 
   const otherRoles = session
@@ -179,49 +181,50 @@ export function PlayerTopNavLayout({
                     </div>
                   )}
 
-                  {/* Quick Switch Demo Player for testing Lunas / Cicilan / Belum Bayar */}
                   <div className="py-1.5 border-b border-outline-variant">
                     <p className="px-4 py-1 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                      Switch Demo Player
+                      Switch Akun Demo
                     </p>
-                    {QUICK_DEMO_PLAYERS.map((demo) => {
-                      const isCurrent = session.user_id === demo.userId;
+                    {DEMO_ACCOUNTS.map((demo) => {
+                      const isCurrent =
+                        session.email.toLowerCase() ===
+                        demo.email.toLowerCase();
+                      const isBusy = switchingEmail === demo.email;
                       return (
                         <button
-                          key={demo.userId}
+                          key={demo.email}
                           type="button"
-                          onClick={() => handleSwitchDemoPlayer(demo.userId)}
-                          className={`w-full px-4 py-2 text-left flex items-center justify-between gap-2 hover:bg-surface-low transition-colors cursor-pointer ${
-                            isCurrent ? 'bg-surface-low/80' : ''
+                          disabled={isCurrent || switchingEmail !== null}
+                          onClick={() => void handleSwitchDemoAccount(demo.email)}
+                          className={`w-full px-4 py-1.5 text-left flex items-center justify-between gap-2 transition-colors ${
+                            isCurrent
+                              ? 'bg-surface-low/80 cursor-default'
+                              : 'hover:bg-surface-low cursor-pointer disabled:opacity-50'
                           }`}
                         >
-                          <div>
-                            <p className="text-xs font-semibold text-deep-navy">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-deep-navy truncate">
                               {demo.name}
                             </p>
-                            <p className="text-[11px] text-text-secondary">
-                              {demo.note}
+                            <p className="text-[11px] text-text-secondary truncate">
+                              {demo.roleLabel}
                             </p>
                           </div>
-                          {isCurrent && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container">
+                          {isCurrent ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container shrink-0">
                               Aktif
                             </span>
-                          )}
+                          ) : isBusy ? (
+                            <span className="text-[10px] font-medium text-text-secondary shrink-0">
+                              ...
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
                   </div>
 
                   <div className="py-1.5 border-b border-outline-variant">
-                    <Link
-                      to="/player/checkout/event/2"
-                      onClick={() => setMenuOpen(false)}
-                      className="w-full px-4 py-2 text-left text-xs font-semibold text-deep-navy hover:bg-surface-low flex items-center gap-2"
-                    >
-                      <CreditCard className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                      <span>Daftar Platinum Cup (Rp 21.875)</span>
-                    </Link>
                     <Link
                       to="/player/profile"
                       onClick={() => setMenuOpen(false)}
@@ -230,17 +233,6 @@ export function PlayerTopNavLayout({
                       <UserIcon className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
                       <span>Lihat Profil</span>
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetDemoData();
-                        setMenuOpen(false);
-                      }}
-                      className="w-full px-4 py-2 text-left text-xs font-semibold text-text-secondary hover:bg-surface-low flex items-center gap-2 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Reset Data Mock SQL</span>
-                    </button>
                   </div>
 
                   <div className="pt-1">

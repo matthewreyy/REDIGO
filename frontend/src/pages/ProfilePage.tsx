@@ -1,10 +1,20 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, Mail, Pencil, Phone } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Mail,
+  Pencil,
+  Phone,
+  UserPlus,
+} from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRedigo } from '../context/RedigoContext';
 import { PlayerTopNavLayout } from '../layouts/PlayerTopNavLayout';
+import { ApiError, api, getAuthToken } from '../lib/api';
+import type { HostRequest } from '../types/redigo';
 import { formatDateId } from '../utils/format';
 
 export function ProfilePage() {
@@ -30,6 +40,63 @@ export function ProfilePage() {
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  // Host Request State
+  const isAlreadyHost = session?.roles.includes('host') ?? false;
+  const [hostRequest, setHostRequest] = useState<HostRequest | null>(null);
+  const [hostRequestLoading, setHostRequestLoading] = useState(false);
+  const [showHostForm, setShowHostForm] = useState(false);
+  const [hostReasonInput, setHostReasonInput] = useState('');
+  const [hostFeedback, setHostFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const loadMyHostRequest = useCallback(async () => {
+    if (!session || !getAuthToken()) return;
+    try {
+      const res = await api.get<{ request: HostRequest | null }>(
+        '/api/host-requests/my',
+      );
+      setHostRequest(res.request ?? null);
+    } catch {
+      // Ignore silently when backend is offline
+    }
+  }, [session]);
+
+  useEffect(() => {
+    void loadMyHostRequest();
+  }, [loadMyHostRequest]);
+
+  const handleSubmitHostRequest = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!session) return;
+    setHostRequestLoading(true);
+    setHostFeedback(null);
+    try {
+      const res = await api.post<{ request: HostRequest; message?: string }>(
+        '/api/host-requests',
+        { reason: hostReasonInput.trim() || undefined },
+      );
+      setHostRequest(res.request);
+      setShowHostForm(false);
+      setHostReasonInput('');
+      setHostFeedback({
+        type: 'success',
+        message:
+          res.message ??
+          'Pengajuan role Host terkirim dan menunggu konfirmasi Admin.',
+      });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal mengirim pengajuan role Host.';
+      setHostFeedback({ type: 'error', message: msg });
+    } finally {
+      setHostRequestLoading(false);
+    }
+  };
 
   const ratingSummary = useMemo(
     () =>
@@ -278,6 +345,136 @@ export function ProfilePage() {
             )}
           </div>
         </section>
+
+        {/* Pengajuan Role Host (untuk Player yang belum menjadi Host) */}
+        {session && !isAlreadyHost && (
+          <section
+            aria-labelledby="host-request-heading"
+            className="rounded-xl bg-white border border-zinc-200/80 p-6 flex flex-col gap-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2
+                  id="host-request-heading"
+                  className="font-display text-base font-bold text-zinc-900"
+                >
+                  Pengajuan Role Host
+                </h2>
+                <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">
+                  Ingin membuat jadwal sparring atau turnamen sendiri? Ajukan
+                  role Host untuk diverifikasi oleh Admin.
+                </p>
+              </div>
+
+              {hostRequest?.status === 'pending' && (
+                <span className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-semibold whitespace-nowrap">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Menunggu konfirmasi Admin</span>
+                </span>
+              )}
+
+              {(!hostRequest || hostRequest.status === 'rejected') &&
+                !showHostForm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHostForm(true);
+                      setHostFeedback(null);
+                    }}
+                    className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-brand text-white text-xs sm:text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer shrink-0"
+                  >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    <span>Ajukan Role Host</span>
+                  </button>
+                )}
+            </div>
+
+            {hostFeedback && (
+              <div
+                role="status"
+                className={`flex items-start gap-2.5 px-4 py-3 rounded-lg text-xs sm:text-sm font-medium ${
+                  hostFeedback.type === 'success'
+                    ? 'bg-[#EEF6F1] text-[#006633]'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {hostFeedback.type === 'success' ? (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{hostFeedback.message}</span>
+              </div>
+            )}
+
+            {hostRequest?.status === 'pending' && (
+              <p className="text-xs text-zinc-500">
+                Diajukan pada {formatDateId(hostRequest.created_at)}
+                {hostRequest.reason ? ` • "${hostRequest.reason}"` : ''}.
+              </p>
+            )}
+
+            {hostRequest?.status === 'rejected' && !showHostForm && (
+              <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-medium">
+                <AlertCircle
+                  className="h-4 w-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>
+                  Pengajuan role Host sebelumnya ditolak oleh Admin. Kamu dapat
+                  mengajukan ulang dengan alasan/info komunitas yang lebih
+                  lengkap.
+                </span>
+              </div>
+            )}
+
+            {showHostForm && (
+              <form
+                onSubmit={handleSubmitHostRequest}
+                className="pt-3 border-t border-zinc-200/80 flex flex-col gap-3"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="profile-host-reason"
+                    className="text-xs font-semibold text-zinc-700"
+                  >
+                    Alasan / Nama Komunitas (Opsional)
+                  </label>
+                  <input
+                    id="profile-host-reason"
+                    type="text"
+                    value={hostReasonInput}
+                    onChange={(e) => setHostReasonInput(e.target.value)}
+                    placeholder="Contoh: Koordinator mabar rutin komunitas Araya Malang"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowHostForm(false)}
+                    className="px-4 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={hostRequestLoading}
+                    className="px-5 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green disabled:opacity-50 cursor-pointer"
+                  >
+                    {hostRequestLoading ? 'Mengirim...' : 'Kirim Pengajuan'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
 
         {/* Rating Terbaru dari Rekan Main */}
         <section

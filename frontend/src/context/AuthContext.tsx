@@ -53,9 +53,12 @@ interface AuthContextValue {
     name: string;
     email: string;
     password: string;
+    as_host?: boolean;
+    host_reason?: string;
   }) => Promise<LoginResult>;
   loginWithRole: (email: string, role: RoleName) => LoginResult;
   switchActiveRole: (role: RoleName) => boolean;
+  switchDemoAccount: (email: string) => Promise<LoginResult>;
   switchDemoUser: (
     userId: number,
     preferredRole?: RoleName,
@@ -97,7 +100,7 @@ function notifyAuthChanged(): void {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { users, roles: allRoles, userRoles, registerAccount } = useRedigo();
+  const { users, roles: allRoles, userRoles } = useRedigo();
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession(),
   );
@@ -201,43 +204,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         notifyAuthChanged();
         return { ok: true, session: nextSession };
       } catch (err) {
-        // Return real backend HTTP error (400/401/403)
-        if (err instanceof ApiError && err.status > 0) {
-          return { ok: false, error: err.message };
-        }
-
-        // Graceful fallback to local mock auth when backend is offline
-        const user = users.find((u) => u.email.toLowerCase() === normalized);
-        if (!user) {
-          return {
-            ok: false,
-            error:
-              'Email tidak ditemukan. Periksa kembali alamat email yang terdaftar.',
-          };
-        }
-
-        const ownedRoles = getRolesForUser(user.user_id);
-        if (ownedRoles.length === 0) {
-          return {
-            ok: false,
-            error: 'Akun ini belum memiliki peran aktif di sistem.',
-          };
-        }
-
-        const activeRole = resolveDefaultRole(ownedRoles);
-        const nextSession: AuthSession = {
-          user_id: user.user_id,
-          name: user.name,
-          email: user.email,
-          active_role: activeRole,
-          roles: ownedRoles,
-        };
-        setWasLoggedOut(false);
-        setSession(nextSession);
-        return { ok: true, session: nextSession };
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+        return { ok: false, error: message };
       }
     },
-    [getRolesForUser, users],
+    [],
   );
 
   const registerAndLogin = useCallback(
@@ -245,12 +219,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: string;
       email: string;
       password: string;
+      as_host?: boolean;
+      host_reason?: string;
     }): Promise<LoginResult> => {
+      if (payload.password.length < 6) {
+        return {
+          ok: false,
+          error: 'Password minimal harus terdiri dari 6 karakter.',
+        };
+      }
+
       try {
         const res = await api.post<ApiAuthResponse>('/api/auth/register', {
           name: payload.name,
           email: payload.email,
           password: payload.password,
+          as_host: Boolean(payload.as_host),
+          host_reason: payload.as_host ? payload.host_reason?.trim() || undefined : undefined,
         });
         const ownedRoles: RoleName[] =
           Array.isArray(res.user.roles) && res.user.roles.length > 0
@@ -269,29 +254,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         notifyAuthChanged();
         return { ok: true, session: nextSession };
       } catch (err) {
-        if (err instanceof ApiError && err.status > 0) {
-          return { ok: false, error: err.message };
-        }
-
-        // Fallback to local mock register when backend is offline
-        const res = registerAccount(payload);
-        if (!res.ok || !res.data) {
-          return { ok: false, error: res.error ?? 'Gagal membuat akun baru.' };
-        }
-
-        const nextSession: AuthSession = {
-          user_id: res.data.user_id,
-          name: res.data.name,
-          email: res.data.email,
-          active_role: 'player',
-          roles: ['player'],
-        };
-        setWasLoggedOut(false);
-        setSession(nextSession);
-        return { ok: true, session: nextSession };
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+        return { ok: false, error: message };
       }
     },
-    [registerAccount],
+    [],
   );
 
   const loginWithRole = useCallback(
@@ -334,6 +304,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return true;
     },
     [session],
+  );
+
+  const switchDemoAccount = useCallback(
+    async (email: string): Promise<LoginResult> => {
+      const normalized = email.trim().toLowerCase();
+      try {
+        const res = await api.post<ApiAuthResponse>('/api/auth/login', {
+          email: normalized,
+          password: '',
+        });
+        const ownedRoles: RoleName[] =
+          Array.isArray(res.user.roles) && res.user.roles.length > 0
+            ? res.user.roles
+            : ['player'];
+        const nextSession: AuthSession = {
+          user_id: Number(res.user.user_id),
+          name: res.user.name,
+          email: res.user.email,
+          active_role: resolveDefaultRole(ownedRoles),
+          roles: ownedRoles,
+        };
+        setAuthToken(res.token);
+        setWasLoggedOut(false);
+        setSession(nextSession);
+        notifyAuthChanged();
+        return { ok: true, session: nextSession };
+      } catch (err) {
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+        return { ok: false, error: message };
+      }
+    },
+    [],
   );
 
   const switchDemoUser = useCallback(
@@ -381,6 +386,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registerAndLogin,
         loginWithRole,
         switchActiveRole,
+        switchDemoAccount,
         switchDemoUser,
         syncSessionName,
         logout,

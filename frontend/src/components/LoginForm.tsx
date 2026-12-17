@@ -67,7 +67,7 @@ export function LoginForm({
             autoComplete="current-password"
             value={password}
             onChange={(e) => onPasswordChange(e.target.value)}
-            placeholder="Masukkan password"
+            placeholder="Masukkan password akun kamu"
             className="w-full px-5 py-3.5 rounded-full bg-surface shadow-pill border border-transparent focus:border-volt focus:outline-none focus:ring-2 focus:ring-volt text-sm font-medium text-ink placeholder:text-ink/35 transition-shadow"
           />
         </div>
@@ -101,15 +101,15 @@ export function LoginForm({
             </Link>
           </p>
           <p className="text-xs text-zinc-500 mt-1.5 leading-relaxed">
-            Untuk demo: email user:{' '}
-            <span className="font-medium text-zinc-700">andi@mail.com</span>,
-            email user &amp; host:{' '}
-            <span className="font-medium text-zinc-700">budi@mail.com</span>,
-            email GOR manager:{' '}
-            <span className="font-medium text-zinc-700">dewi@mail.com</span>,
-            email admin:{' '}
-            <span className="font-medium text-zinc-700">admin@redigo.id</span>.
-            Password ketik bebas.
+            Akun seed demo:{' '}
+            <span className="font-medium text-zinc-700">andi@mail.com</span>{' '}
+            (Player),{' '}
+            <span className="font-medium text-zinc-700">budi@mail.com</span>{' '}
+            (Player &amp; Host),{' '}
+            <span className="font-medium text-zinc-700">dewi@mail.com</span>{' '}
+            (GOR Manager),{' '}
+            <span className="font-medium text-zinc-700">admin@redigo.id</span>{' '}
+            (Admin). Akun baru wajib menggunakan password saat pendaftaran.
           </p>
         </div>
       </form>

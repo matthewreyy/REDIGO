@@ -95,10 +95,7 @@ export async function apiFetch<T>(
       headers,
     });
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : 'Tidak dapat terhubung ke server backend.';
+    const message = `Tidak dapat terhubung ke server backend (${API_BASE_URL}). Pastikan server backend sedang berjalan.`;
     throw new ApiError(message, 0, err);
   }
 

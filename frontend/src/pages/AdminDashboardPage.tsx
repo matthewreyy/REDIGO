@@ -1,5 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, Search, Shield, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Search,
+  Shield,
+  X,
+} from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
@@ -9,10 +16,11 @@ import {
   WorkspaceSidebarLayout,
   type SidebarNavItem,
 } from '../layouts/WorkspaceSidebarLayout';
-import type { EventStatus, RoleName, User } from '../types/redigo';
-import { formatDateWithDayId } from '../utils/format';
+import { ApiError, api, getAuthToken } from '../lib/api';
+import type { EventStatus, HostRequest, RoleName, User } from '../types/redigo';
+import { formatDateId, formatDateWithDayId } from '../utils/format';
 
-type AdminTab = 'users' | 'events';
+type AdminTab = 'users' | 'host_requests' | 'events';
 type RoleFilter = 'all' | RoleName;
 type EventStatusFilter = 'all' | EventStatus;
 
@@ -54,6 +62,63 @@ export function AdminDashboardPage() {
   const [eventStatusFilter, setEventStatusFilter] =
     useState<EventStatusFilter>('all');
   const [eventFeedback, setEventFeedback] = useState<string | null>(null);
+
+  // Host Role Requests State (from GET /api/host-requests)
+  const [hostRequests, setHostRequests] = useState<HostRequest[]>([]);
+  const [hostRequestsLoading, setHostRequestsLoading] = useState(false);
+  const [hostRequestFeedback, setHostRequestFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const loadHostRequests = useCallback(async () => {
+    if (!getAuthToken()) return;
+    setHostRequestsLoading(true);
+    try {
+      const rows = await api.get<HostRequest[]>('/api/host-requests');
+      if (Array.isArray(rows)) {
+        setHostRequests(rows);
+      }
+    } catch {
+      // Ignore silently when backend is offline
+    } finally {
+      setHostRequestsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHostRequests();
+  }, [loadHostRequests]);
+
+  const pendingHostRequestsCount = useMemo(
+    () => hostRequests.filter((r) => r.status === 'pending').length,
+    [hostRequests],
+  );
+
+  const handleReviewHostRequest = async (
+    requestId: number,
+    userName: string,
+    action: 'approve' | 'reject',
+  ) => {
+    setHostRequestFeedback(null);
+    try {
+      await api.patch(`/api/host-requests/${requestId}/${action}`);
+      setHostRequestFeedback({
+        type: 'success',
+        message:
+          action === 'approve'
+            ? `Pengajuan role Host untuk ${userName} disetujui.`
+            : `Pengajuan role Host untuk ${userName} ditolak.`,
+      });
+      await loadHostRequests();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal memproses pengajuan role Host.';
+      setHostRequestFeedback({ type: 'error', message: msg });
+    }
+  };
 
   const getUserRoleNames = (userId: number): RoleName[] => {
     const ids = userRoles
@@ -164,6 +229,11 @@ export function AdminDashboardPage() {
 
   const navItems: SidebarNavItem[] = [
     { id: 'users', label: 'Kelola User & Role' },
+    {
+      id: 'host_requests',
+      label: 'Pengajuan Role Host',
+      badgeCount: pendingHostRequestsCount,
+    },
     { id: 'events', label: 'Manajemen Event' },
   ];
 
@@ -177,6 +247,10 @@ export function AdminDashboardPage() {
         setActiveTab(id as AdminTab);
         setUserFeedback(null);
         setEventFeedback(null);
+        setHostRequestFeedback(null);
+        if (id === 'host_requests') {
+          void loadHostRequests();
+        }
       }}
     >
       {/* SECTION 1: KELOLA USER & ROLE */}
@@ -319,7 +393,175 @@ export function AdminDashboardPage() {
         </>
       )}
 
-      {/* SECTION 2: MANAJEMEN EVENT */}
+      {/* SECTION 2: PENGAJUAN ROLE HOST */}
+      {activeTab === 'host_requests' && (
+        <>
+          <div className="w-full bg-gradient-to-b from-[#EDF4F0]/90 to-transparent border-b border-zinc-200/80">
+            <header className="max-w-[1040px] px-4 sm:px-6 lg:px-8 py-7 lg:py-9 flex flex-col gap-1.5">
+              <h1 className="font-display text-3xl lg:text-4xl font-bold text-zinc-900 tracking-tight">
+                Pengajuan Role Host
+              </h1>
+              <p className="text-sm lg:text-base text-zinc-500">
+                Tinjau dan konfirmasi pengajuan pengguna yang ingin menjadi Host
+                kegiatan di REDIGO.
+              </p>
+            </header>
+          </div>
+
+          <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+            {hostRequestFeedback && (
+              <div
+                role="status"
+                className={`flex items-start gap-2.5 px-4 py-3 rounded-lg text-xs sm:text-sm font-medium ${
+                  hostRequestFeedback.type === 'success'
+                    ? 'bg-[#EEF6F1] text-[#006633]'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {hostRequestFeedback.type === 'success' ? (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{hostRequestFeedback.message}</span>
+              </div>
+            )}
+
+            {hostRequestsLoading && hostRequests.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Memuat daftar pengajuan role Host...
+              </p>
+            ) : hostRequests.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Belum ada pengajuan role Host saat ini.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-200/80">
+                      <th className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Pengguna
+                      </th>
+                      <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Alasan / Komunitas
+                      </th>
+                      <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Tanggal
+                      </th>
+                      <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Status
+                      </th>
+                      <th className="py-3 pl-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right">
+                        Aksi
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200/80">
+                    {hostRequests.map((req) => {
+                      const displayName = req.user_name ?? `User #${req.user_id}`;
+                      return (
+                        <tr
+                          key={req.request_id}
+                          className="hover:bg-white/60 transition-colors align-middle"
+                        >
+                          <td className="py-4 pr-4">
+                            <div className="flex items-center gap-3">
+                              <AvatarChip name={displayName} size="sm" />
+                              <div>
+                                <p className="text-sm font-semibold text-zinc-900 whitespace-nowrap">
+                                  {displayName}
+                                </p>
+                                <p className="text-xs text-zinc-500">
+                                  {req.user_email ?? '-'}
+                                  {req.user_phone ? ` • ${req.user_phone}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-4 text-sm text-zinc-600 max-w-xs">
+                            {req.reason || (
+                              <span className="text-zinc-400 italic">
+                                Tanpa catatan
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-4 text-xs sm:text-sm text-zinc-500 whitespace-nowrap">
+                            {formatDateId(req.created_at)}
+                          </td>
+                          <td className="py-4 px-4">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                req.status === 'pending'
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : req.status === 'approved'
+                                    ? 'bg-[#EEF6F1] text-[#006633]'
+                                    : 'bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {req.status === 'pending'
+                                ? 'Pending'
+                                : req.status === 'approved'
+                                  ? 'Disetujui'
+                                  : 'Ditolak'}
+                            </span>
+                          </td>
+                          <td className="py-4 pl-4 text-right whitespace-nowrap">
+                            {req.status === 'pending' ? (
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleReviewHostRequest(
+                                      req.request_id,
+                                      displayName,
+                                      'approve',
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Setujui</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleReviewHostRequest(
+                                      req.request_id,
+                                      displayName,
+                                      'reject',
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Tolak</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-zinc-400">
+                                Selesai
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* SECTION 3: MANAJEMEN EVENT */}
       {activeTab === 'events' && (
         <>
           <div className="w-full bg-gradient-to-b from-[#EDF4F0]/90 to-transparent border-b border-zinc-200/80">

@@ -139,6 +139,22 @@ CREATE TABLE level_ratings (
     CHECK (rater_id <> rated_user_id)
 );
 
+CREATE TABLE host_requests (
+    request_id   SERIAL PRIMARY KEY,
+    user_id      INT NOT NULL REFERENCES users(user_id),
+    reason       TEXT,
+    status       VARCHAR(20) NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewed_by  INT REFERENCES users(user_id),
+    created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
+    reviewed_at  TIMESTAMP
+);
+
+-- Satu user hanya boleh punya satu pengajuan host yang masih pending
+CREATE UNIQUE INDEX uq_pending_host_request
+    ON host_requests (user_id)
+    WHERE status = 'pending';
+
 -- Satu lapangan tidak boleh punya dua slot (status apa pun) yang rentang waktunya bentrok
 CREATE OR REPLACE FUNCTION fn_slot_no_overlap()
 RETURNS TRIGGER

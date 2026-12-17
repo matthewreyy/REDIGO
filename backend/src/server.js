@@ -9,6 +9,7 @@ const courtsRoutes = require('./routes/courts');
 const registrationsRoutes = require('./routes/registrations');
 const paymentsRoutes = require('./routes/payments');
 const rankingsRoutes = require('./routes/rankings');
+const hostRequestsRoutes = require('./routes/hostRequests');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -41,6 +42,7 @@ app.use('/api/events', eventsRoutes);
 app.use('/api/courts', courtsRoutes);
 app.use('/api/registrations', registrationsRoutes);
 app.use('/api/payments', paymentsRoutes);
+app.use('/api/host-requests', hostRequestsRoutes);
 app.use('/api', rankingsRoutes);
 
 // 404 handler for unknown API routes
