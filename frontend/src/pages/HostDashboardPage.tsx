@@ -100,6 +100,7 @@ export function HostDashboardPage() {
   const [category, setCategory] = useState('Ganda Putra Terbuka');
   const [bracketType, setBracketType] =
     useState<BracketType>('single_elimination');
+  const [registrationFee, setRegistrationFee] = useState('300000');
   const [prizePool, setPrizePool] = useState('1000000');
   const [createFeedback, setCreateFeedback] = useState<{
     type: 'success' | 'error';
@@ -266,14 +267,25 @@ export function HostDashboardPage() {
     setActiveTab('payments');
   };
 
-  // Live patungan estimation for Buat Event
+  // Live estimation for Buat Event (Split-bill for Sparring, Flat fee for Tournament)
   const numMax = Number(maxParticipants);
   const numCourtFee = Number(courtFee) || 0;
   const numShuttleFee = Number(shuttlecockFee) || 0;
   const numOtherFee = Number(otherFee) || 0;
-  const estimatedTotalCost = numCourtFee + numShuttleFee + numOtherFee;
+  const numRegFee = Number(registrationFee) || 0;
+  const numPrizePool = Number(prizePool) || 0;
+  const estimatedTotalCost =
+    eventType === 'tournament'
+      ? numMax > 0
+        ? numRegFee * numMax
+        : 0
+      : numCourtFee + numShuttleFee + numOtherFee;
   const estimatedFeePerPlayer =
-    numMax > 0 ? Math.round((estimatedTotalCost / numMax) * 100) / 100 : 0;
+    eventType === 'tournament'
+      ? numRegFee
+      : numMax > 0
+        ? Math.round((estimatedTotalCost / numMax) * 100) / 100
+        : 0;
 
   const handleCreateEventSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -282,6 +294,14 @@ export function HostDashboardPage() {
     const chosenCourt = courts.find((c) => c.court_id === selectedCourtId);
     if (!chosenCourt) {
       setCreateFeedback({ type: 'error', message: 'Pilih lapangan terlebih dahulu.' });
+      return;
+    }
+
+    if (eventType === 'tournament' && numRegFee <= 0) {
+      setCreateFeedback({
+        type: 'error',
+        message: 'Biaya pendaftaran per peserta harus lebih dari Rp 0.',
+      });
       return;
     }
 
@@ -297,16 +317,17 @@ export function HostDashboardPage() {
       description,
       rules,
       max_participants: Number(maxParticipants),
-      court_fee: numCourtFee,
-      shuttlecock_fee: numShuttleFee,
-      other_fee: numOtherFee,
+      court_fee: eventType === 'tournament' ? 0 : numCourtFee,
+      shuttlecock_fee: eventType === 'tournament' ? 0 : numShuttleFee,
+      other_fee: eventType === 'tournament' ? 0 : numOtherFee,
+      registration_fee: eventType === 'tournament' ? numRegFee : undefined,
       match_format: eventType === 'sparring' ? matchFormat : undefined,
       target_skill_level: eventType === 'sparring' ? targetLevel : undefined,
       rally_point_system: eventType === 'sparring' ? rallyPoints : undefined,
       category: eventType === 'tournament' ? category : undefined,
       bracket_type: eventType === 'tournament' ? bracketType : undefined,
       prize_pool:
-        eventType === 'tournament' ? Number(prizePool) || null : undefined,
+        eventType === 'tournament' ? numPrizePool || null : undefined,
     });
 
     if (!res.ok || !res.data) {
@@ -565,7 +586,11 @@ export function HostDashboardPage() {
                 const totalCost =
                   ev.court_fee + ev.shuttlecock_fee + ev.other_fee;
                 const feePerPlayer =
-                  Math.round((totalCost / ev.max_participants) * 100) / 100;
+                  ev.event_type === 'tournament' &&
+                  typeof ev.registration_fee === 'number' &&
+                  ev.registration_fee > 0
+                    ? ev.registration_fee
+                    : Math.round((totalCost / ev.max_participants) * 100) / 100;
                 const filled = quota?.total_registered ?? 0;
 
                 return (
@@ -1169,23 +1194,6 @@ export function HostDashboardPage() {
                           ))}
                         </select>
                       </div>
-
-                      <div className="flex flex-col gap-1.5">
-                        <label
-                          htmlFor="ev-prize"
-                          className="text-xs font-semibold text-zinc-700"
-                        >
-                          Prize Pool (Rp)
-                        </label>
-                        <input
-                          id="ev-prize"
-                          type="number"
-                          min={0}
-                          value={prizePool}
-                          onChange={(e) => setPrizePool(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
-                        />
-                      </div>
                     </>
                   )}
 
@@ -1207,60 +1215,98 @@ export function HostDashboardPage() {
                     />
                   </div>
 
-                  {/* Cost Components */}
-                  <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-zinc-200/80">
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor="ev-court-fee"
-                        className="text-xs font-semibold text-zinc-700"
-                      >
-                        Biaya Lapangan (Rp)
-                      </label>
-                      <input
-                        id="ev-court-fee"
-                        type="number"
-                        min={0}
-                        required
-                        value={courtFee}
-                        onChange={(e) => setCourtFee(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
-                      />
+                  {/* Cost Components: Flat Fee for Tournament vs Split-Bill for Sparring */}
+                  {eventType === 'tournament' ? (
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-200/80">
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="ev-reg-fee"
+                          className="text-xs font-semibold text-zinc-700"
+                        >
+                          Biaya Pendaftaran per Peserta (Rp)
+                        </label>
+                        <input
+                          id="ev-reg-fee"
+                          type="number"
+                          min={1}
+                          required
+                          value={registrationFee}
+                          onChange={(e) => setRegistrationFee(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="ev-prize"
+                          className="text-xs font-semibold text-zinc-700"
+                        >
+                          Prize Pool (Rp)
+                        </label>
+                        <input
+                          id="ev-prize"
+                          type="number"
+                          min={0}
+                          value={prizePool}
+                          onChange={(e) => setPrizePool(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
+                        />
+                      </div>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor="ev-shuttle-fee"
-                        className="text-xs font-semibold text-zinc-700"
-                      >
-                        Biaya Kok (Rp)
-                      </label>
-                      <input
-                        id="ev-shuttle-fee"
-                        type="number"
-                        min={0}
-                        required
-                        value={shuttlecockFee}
-                        onChange={(e) => setShuttlecockFee(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
-                      />
+                  ) : (
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-zinc-200/80">
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="ev-court-fee"
+                          className="text-xs font-semibold text-zinc-700"
+                        >
+                          Biaya Lapangan (Rp)
+                        </label>
+                        <input
+                          id="ev-court-fee"
+                          type="number"
+                          min={0}
+                          required
+                          value={courtFee}
+                          onChange={(e) => setCourtFee(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="ev-shuttle-fee"
+                          className="text-xs font-semibold text-zinc-700"
+                        >
+                          Biaya Kok (Rp)
+                        </label>
+                        <input
+                          id="ev-shuttle-fee"
+                          type="number"
+                          min={0}
+                          required
+                          value={shuttlecockFee}
+                          onChange={(e) => setShuttlecockFee(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="ev-other-fee"
+                          className="text-xs font-semibold text-zinc-700"
+                        >
+                          Biaya Lainnya (Rp)
+                        </label>
+                        <input
+                          id="ev-other-fee"
+                          type="number"
+                          min={0}
+                          required
+                          value={otherFee}
+                          onChange={(e) => setOtherFee(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
+                        />
+                      </div>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor="ev-other-fee"
-                        className="text-xs font-semibold text-zinc-700"
-                      >
-                        Biaya Lainnya (Rp)
-                      </label>
-                      <input
-                        id="ev-other-fee"
-                        type="number"
-                        min={0}
-                        required
-                        value={otherFee}
-                        onChange={(e) => setOtherFee(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900 tabular-nums"
-                      />
-                    </div>
-                  </div>
+                  )}
 
                   <div className="sm:col-span-2 flex flex-col gap-1.5">
                     <label
@@ -1298,35 +1344,75 @@ export function HostDashboardPage() {
                 </div>
               </div>
 
-              {/* Right Column: Live Split-Bill Preview (Muted Sage) */}
+              {/* Right Column: Live Cost Preview (Muted Sage) */}
               <aside className="lg:col-span-4 rounded-xl bg-[#EEF4F0] border border-[#C7DBCF] p-6 flex flex-col gap-5 lg:sticky lg:top-24">
                 <h2 className="font-display text-base font-bold text-zinc-900">
-                  Estimasi Patungan
+                  {eventType === 'tournament'
+                    ? 'Ringkasan Pendaftaran'
+                    : 'Estimasi Patungan'}
                 </h2>
 
-                <div className="flex flex-col gap-2.5 text-sm border-y border-[#C7DBCF]/80 py-4">
-                  <div className="flex justify-between text-zinc-600">
-                    <span>Total Biaya Event</span>
-                    <span className="font-semibold text-zinc-900 tabular-nums">
-                      {formatRupiah(estimatedTotalCost)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-zinc-600">
-                    <span>Dibagi Kuota</span>
-                    <span className="font-semibold text-zinc-900 tabular-nums">
-                      {numMax > 0 ? `${numMax} pemain` : '-'}
-                    </span>
-                  </div>
-                </div>
+                {eventType === 'tournament' ? (
+                  <>
+                    <div className="flex flex-col gap-2.5 text-sm border-y border-[#C7DBCF]/80 py-4">
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Kuota Maksimal</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {numMax > 0 ? `${numMax} peserta` : '-'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Target Pemasukan</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(estimatedTotalCost)}
+                        </span>
+                      </div>
+                      {numPrizePool > 0 && (
+                        <div className="flex justify-between text-zinc-600">
+                          <span>Prize Pool</span>
+                          <span className="font-semibold text-emerald-brand tabular-nums">
+                            {formatRupiah(numPrizePool)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                <div>
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
-                    Patungan per Pemain
-                  </span>
-                  <p className="font-display text-3xl font-bold text-emerald-brand tabular-nums mt-1">
-                    {formatRupiah(estimatedFeePerPlayer)}
-                  </p>
-                </div>
+                    <div>
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
+                        Biaya Pendaftaran (Flat)
+                      </span>
+                      <p className="font-display text-3xl font-bold text-emerald-brand tabular-nums mt-1">
+                        {formatRupiah(numRegFee)}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex flex-col gap-2.5 text-sm border-y border-[#C7DBCF]/80 py-4">
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Total Biaya Event</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(estimatedTotalCost)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Dibagi Kuota</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {numMax > 0 ? `${numMax} pemain` : '-'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
+                        Patungan per Pemain
+                      </span>
+                      <p className="font-display text-3xl font-bold text-emerald-brand tabular-nums mt-1">
+                        {formatRupiah(estimatedFeePerPlayer)}
+                      </p>
+                    </div>
+                  </>
+                )}
 
                 <button
                   type="submit"
@@ -1358,6 +1444,9 @@ export function HostDashboardPage() {
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
             <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80">
               {hostCostRecaps.map((recap) => {
+                const ev = hostEvents.find((e) => e.event_id === recap.event_id);
+                const isTournament = ev?.event_type === 'tournament';
+                const maxP = ev?.max_participants ?? 0;
                 const pendingSum = hostPaymentStatuses
                   .filter((ps) => ps.event_id === recap.event_id)
                   .reduce((sum, ps) => sum + ps.pending_amount, 0);
@@ -1378,12 +1467,16 @@ export function HostDashboardPage() {
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-3">
                       <div>
-                        <h2 className="font-display text-base font-bold text-zinc-900">
-                          {recap.title}
-                        </h2>
-                        <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-                          {recap.total_participants} peserta terdaftar •
-                          Pencapaian dana {progressPct}%
+                        <div className="flex items-center gap-2">
+                          <h2 className="font-display text-base font-bold text-zinc-900">
+                            {recap.title}
+                          </h2>
+                          {ev && <StatusBadge status={ev.event_type} size="sm" />}
+                        </div>
+                        <p className="text-xs text-zinc-500 mt-1 tabular-nums">
+                          {isTournament
+                            ? `${recap.total_participants} / ${maxP} peserta terdaftar • Pemasukan terverifikasi ${progressPct}%`
+                            : `${recap.total_participants} peserta terdaftar • Pencapaian dana ${progressPct}%`}
                         </p>
                       </div>
                       <button
@@ -1395,50 +1488,91 @@ export function HostDashboardPage() {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                      <div>
-                        <span className="text-[11px] text-zinc-500 block">
-                          Total Estimasi Biaya
-                        </span>
-                        <span className="font-semibold text-zinc-900 tabular-nums">
-                          {formatRupiah(recap.total_cost)}
-                        </span>
+                    {isTournament ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Target Pemasukan
+                          </span>
+                          <span className="font-semibold text-zinc-900 tabular-nums">
+                            {formatRupiah(recap.total_cost)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Pemasukan Terverifikasi
+                          </span>
+                          <span className="font-semibold text-emerald-brand tabular-nums">
+                            {formatRupiah(recap.total_collected)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Pending
+                          </span>
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              pendingSum > 0 ? 'text-amber-700' : 'text-zinc-500'
+                            }`}
+                          >
+                            {formatRupiah(pendingSum)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Peserta Terdaftar
+                          </span>
+                          <span className="font-semibold text-zinc-900 tabular-nums">
+                            {recap.total_participants} / {maxP}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-[11px] text-zinc-500 block">
-                          Dana Terverifikasi
-                        </span>
-                        <span className="font-semibold text-emerald-brand tabular-nums">
-                          {formatRupiah(recap.total_collected)}
-                        </span>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Total Estimasi Biaya
+                          </span>
+                          <span className="font-semibold text-zinc-900 tabular-nums">
+                            {formatRupiah(recap.total_cost)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Dana Terverifikasi
+                          </span>
+                          <span className="font-semibold text-emerald-brand tabular-nums">
+                            {formatRupiah(recap.total_collected)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Pending
+                          </span>
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              pendingSum > 0 ? 'text-amber-700' : 'text-zinc-500'
+                            }`}
+                          >
+                            {formatRupiah(pendingSum)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-zinc-500 block">
+                            Sisa Kekurangan
+                          </span>
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              recap.total_outstanding > 0
+                                ? 'text-rose-700'
+                                : 'text-zinc-500'
+                            }`}
+                          >
+                            {formatRupiah(recap.total_outstanding)}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-[11px] text-zinc-500 block">
-                          Pending
-                        </span>
-                        <span
-                          className={`font-semibold tabular-nums ${
-                            pendingSum > 0 ? 'text-amber-700' : 'text-zinc-500'
-                          }`}
-                        >
-                          {formatRupiah(pendingSum)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-zinc-500 block">
-                          Sisa Kekurangan
-                        </span>
-                        <span
-                          className={`font-semibold tabular-nums ${
-                            recap.total_outstanding > 0
-                              ? 'text-rose-700'
-                              : 'text-zinc-500'
-                          }`}
-                        >
-                          {formatRupiah(recap.total_outstanding)}
-                        </span>
-                      </div>
-                    </div>
+                    )}
 
                     {/* Thin Collection Progress Bar */}
                     <div className="h-1.5 w-full rounded-full bg-zinc-200/70 overflow-hidden">

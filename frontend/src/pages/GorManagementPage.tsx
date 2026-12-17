@@ -300,7 +300,7 @@ export function GorManagementPage() {
                   </button>
                 </div>
                 <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80">
-                  {gorCourts.map((c) => (
+                  {gorCourts.slice(0, 6).map((c) => (
                     <div
                       key={c.court_id}
                       className="py-3.5 flex items-center justify-between gap-3"
@@ -319,6 +319,15 @@ export function GorManagementPage() {
                     </div>
                   ))}
                 </div>
+                {gorCourts.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('courts')}
+                    className="self-start text-xs font-medium text-zinc-500 hover:text-emerald-brand cursor-pointer"
+                  >
+                    +{gorCourts.length - 6} lapangan lainnya →
+                  </button>
+                )}
               </section>
 
               <section className="lg:col-span-7 flex flex-col gap-3">
@@ -493,32 +502,32 @@ export function GorManagementPage() {
             <div className="lg:col-span-8 flex flex-col gap-5">
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 pb-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFilterCourtId('all')}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-colors ${
-                      filterCourtId === 'all'
-                        ? 'bg-emerald-brand text-white border-emerald-brand'
-                        : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-400'
-                    }`}
+                <div className="flex items-center gap-2.5">
+                  <label
+                    htmlFor="filter-court-select"
+                    className="text-xs font-medium text-zinc-500"
                   >
-                    Semua Lapangan
-                  </button>
-                  {gorCourts.map((c) => (
-                    <button
-                      key={c.court_id}
-                      type="button"
-                      onClick={() => setFilterCourtId(c.court_id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-colors ${
-                        filterCourtId === c.court_id
-                          ? 'bg-emerald-brand text-white border-emerald-brand'
-                          : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-400'
-                      }`}
-                    >
-                      Court {c.court_number}
-                    </button>
-                  ))}
+                    Lapangan:
+                  </label>
+                  <select
+                    id="filter-court-select"
+                    value={filterCourtId === 'all' ? 'all' : String(filterCourtId)}
+                    onChange={(e) =>
+                      setFilterCourtId(
+                        e.target.value === 'all' ? 'all' : Number(e.target.value),
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-800 focus:border-emerald-brand focus:outline-none"
+                  >
+                    <option value="all">
+                      Semua Lapangan ({gorCourts.length})
+                    </option>
+                    {gorCourts.map((c) => (
+                      <option key={c.court_id} value={c.court_id}>
+                        Court {c.court_number} ({c.floor_type ?? 'Vinyl'})
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="flex items-center gap-2">

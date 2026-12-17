@@ -372,6 +372,8 @@ export function MyActivitiesPage() {
                     <div className="divide-y divide-zinc-200 border-t border-b border-zinc-200">
                       {actionNeededPayments.map((row) => {
                         const meta = getEventMeta(row.event_id);
+                        const isTournament =
+                          meta.event?.event_type === 'tournament';
                         const hasPending = row.pending_amount > 0;
                         const verifiedPct =
                           row.amount_due > 0
@@ -404,7 +406,10 @@ export function MyActivitiesPage() {
                                   {row.title}
                                 </h3>
                                 <p className="text-xs text-zinc-500 mt-0.5 truncate">
-                                  {meta.gorName}
+                                  {isTournament
+                                    ? 'Biaya Pendaftaran'
+                                    : 'Patungan'}{' '}
+                                  • {meta.gorName}
                                 </p>
                               </div>
                             </div>
@@ -495,6 +500,8 @@ export function MyActivitiesPage() {
                     <div className="divide-y divide-zinc-200 border-t border-b border-zinc-200">
                       {settledPayments.map((row) => {
                         const meta = getEventMeta(row.event_id);
+                        const isTournament =
+                          meta.event?.event_type === 'tournament';
                         return (
                           <div
                             key={row.registration_id}
@@ -505,7 +512,10 @@ export function MyActivitiesPage() {
                                 {row.title}
                               </p>
                               <p className="text-xs text-zinc-500">
-                                {formatDateWithDayId(meta.date)} •{' '}
+                                {isTournament
+                                  ? 'Biaya Pendaftaran'
+                                  : 'Patungan'}{' '}
+                                • {formatDateWithDayId(meta.date)} •{' '}
                                 {meta.gorName}
                               </p>
                             </div>

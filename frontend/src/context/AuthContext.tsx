@@ -22,7 +22,14 @@ interface LoginResult {
 
 interface AuthContextValue {
   session: AuthSession | null;
+  wasLoggedOut: boolean;
+  clearLoggedOutFlag: () => void;
   loginByEmail: (email: string, password: string) => LoginResult;
+  registerAndLogin: (payload: {
+    name: string;
+    email: string;
+    password: string;
+  }) => LoginResult;
   loginWithRole: (email: string, role: RoleName) => LoginResult;
   switchActiveRole: (role: RoleName) => boolean;
   switchDemoUser: (
@@ -62,10 +69,11 @@ function resolveDefaultRole(roles: RoleName[]): RoleName {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { users, roles: allRoles, userRoles } = useRedigo();
+  const { users, roles: allRoles, userRoles, registerAccount } = useRedigo();
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession(),
   );
+  const [wasLoggedOut, setWasLoggedOut] = useState(false);
 
   useEffect(() => {
     if (session) {
@@ -74,6 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
     }
   }, [session]);
+
+  const clearLoggedOutFlag = useCallback(() => {
+    setWasLoggedOut(false);
+  }, []);
 
   const getRolesForUser = useCallback(
     (userId: number): RoleName[] => {
@@ -124,10 +136,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         active_role: activeRole,
         roles: ownedRoles,
       };
+      setWasLoggedOut(false);
       setSession(nextSession);
       return { ok: true, session: nextSession };
     },
     [getRolesForUser, users],
+  );
+
+  const registerAndLogin = useCallback(
+    (payload: { name: string; email: string; password: string }): LoginResult => {
+      const res = registerAccount(payload);
+      if (!res.ok || !res.data) {
+        return { ok: false, error: res.error ?? 'Gagal membuat akun baru.' };
+      }
+
+      const nextSession: AuthSession = {
+        user_id: res.data.user_id,
+        name: res.data.name,
+        email: res.data.email,
+        active_role: 'player',
+        roles: ['player'],
+      };
+      setWasLoggedOut(false);
+      setSession(nextSession);
+      return { ok: true, session: nextSession };
+    },
+    [registerAccount],
   );
 
   const loginWithRole = useCallback(
@@ -201,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    setWasLoggedOut(true);
     setSession(null);
   }, []);
 
@@ -208,7 +243,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         session,
+        wasLoggedOut,
+        clearLoggedOutFlag,
         loginByEmail,
+        registerAndLogin,
         loginWithRole,
         switchActiveRole,
         switchDemoUser,

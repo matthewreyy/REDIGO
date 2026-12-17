@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Banknote,
   Building2,
-  CheckCircle2,
+  Check,
+  Clock,
+  Copy,
   QrCode,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -12,18 +16,13 @@ import { useAuth } from '../context/AuthContext';
 import { useRedigo } from '../context/RedigoContext';
 import { CheckoutLayout } from '../layouts/CheckoutLayout';
 import type { PaymentMethod } from '../types/redigo';
-import {
-  formatDateTimeId,
-  formatDateWithDayId,
-  formatRupiah,
-} from '../utils/format';
+import { formatDateWithDayId, formatRupiah } from '../utils/format';
 
 interface PaymentMethodOption {
   value: PaymentMethod;
   title: string;
   description: string;
   tag?: string;
-  highlightTag?: boolean;
   icon: typeof QrCode;
 }
 
@@ -33,7 +32,6 @@ const PAYMENT_OPTIONS: PaymentMethodOption[] = [
     title: 'QRIS',
     description: 'GoPay, OVO, Dana, ShopeePay, atau Mobile Banking',
     tag: 'Instant',
-    highlightTag: true,
     icon: QrCode,
   },
   {
@@ -52,8 +50,82 @@ const PAYMENT_OPTIONS: PaymentMethodOption[] = [
   },
 ];
 
+interface SubmittedReceipt {
+  amountPaid: number;
+  paymentMethod: PaymentMethod;
+  submittedAt: string;
+}
+
+interface PendingInstruction {
+  amountPaid: number;
+  paymentMethod: 'QRIS' | 'Transfer Bank';
+  bankName: string;
+  accountNumber: string;
+}
+
 interface CheckoutLocationState {
-  successMessage?: string;
+  submittedReceipt?: SubmittedReceipt;
+}
+
+function generateDummyAccountNumber(): string {
+  const digits = Array.from({ length: 10 }, () =>
+    Math.floor(Math.random() * 10),
+  ).join('');
+  return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8, 10)}`;
+}
+
+// Local geometric SVG QR placeholder (zero external dependencies)
+function DummyQrisSvg() {
+  const cells: [number, number][] = [
+    [9, 1], [11, 1], [13, 1], [10, 2], [12, 2], [9, 3], [13, 3], [11, 4], [12, 4], [10, 5], [13, 5],
+    [1, 9], [3, 9], [5, 9], [7, 9], [9, 9], [11, 9], [14, 9], [16, 9], [19, 9], [21, 9],
+    [2, 10], [6, 10], [10, 10], [12, 10], [15, 10], [18, 10], [20, 10],
+    [1, 11], [4, 11], [7, 11], [9, 11], [13, 11], [16, 11], [17, 11], [21, 11],
+    [3, 12], [5, 12], [8, 12], [11, 12], [14, 12], [19, 12], [20, 12],
+    [1, 13], [2, 13], [6, 13], [10, 13], [12, 13], [15, 13], [18, 13], [21, 13],
+    [9, 15], [11, 15], [13, 15], [16, 15], [18, 15], [20, 15],
+    [10, 16], [12, 16], [15, 16], [19, 16], [21, 16],
+    [9, 17], [13, 17], [14, 17], [17, 17], [18, 17], [20, 17],
+    [11, 18], [12, 18], [16, 18], [19, 18], [21, 18],
+    [9, 19], [10, 19], [14, 19], [15, 19], [18, 19], [20, 19],
+    [12, 20], [13, 20], [17, 20], [19, 20],
+    [9, 21], [11, 21], [15, 21], [16, 21], [20, 21], [21, 21],
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 23 23"
+      className="h-48 w-48 sm:h-52 sm:w-52 text-zinc-900"
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label="QRIS Demo Code"
+    >
+      <rect width="23" height="23" fill="#FFFFFF" />
+      {/* Top-Left Finder */}
+      <rect x="1" y="1" width="7" height="7" fill="currentColor" />
+      <rect x="2" y="2" width="5" height="5" fill="#FFFFFF" />
+      <rect x="3" y="3" width="3" height="3" fill="currentColor" />
+      {/* Top-Right Finder */}
+      <rect x="15" y="1" width="7" height="7" fill="currentColor" />
+      <rect x="16" y="2" width="5" height="5" fill="#FFFFFF" />
+      <rect x="17" y="3" width="3" height="3" fill="currentColor" />
+      {/* Bottom-Left Finder */}
+      <rect x="1" y="15" width="7" height="7" fill="currentColor" />
+      <rect x="2" y="16" width="5" height="5" fill="#FFFFFF" />
+      <rect x="3" y="17" width="3" height="3" fill="currentColor" />
+      {/* Data Modules */}
+      {cells.map(([x, y]) => (
+        <rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width="1"
+          height="1"
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
 }
 
 export function RegistrationPaymentPage() {
@@ -72,7 +144,7 @@ export function RegistrationPaymentPage() {
     courts,
     courtSchedules,
     registrations,
-    payments,
+    tournamentDetails,
     getPaymentStatus,
     submitPayment,
     registerPlayer,
@@ -83,7 +155,6 @@ export function RegistrationPaymentPage() {
   const parsedEventId = eventId ? Number(eventId) : null;
   const currentUserId = session?.user_id ?? 0;
 
-  // If user enters /player/checkout/event/:eventId but is already registered, redirect to existing registration
   const existingRegForEvent = useMemo(() => {
     if (!isEventMode || !parsedEventId) return null;
     return (
@@ -104,7 +175,6 @@ export function RegistrationPaymentPage() {
     }
   }, [existingRegForEvent, navigate]);
 
-  // Resolve active registration & event
   const activeRegistration = useMemo(() => {
     if (!parsedRegId) return null;
     return (
@@ -122,6 +192,12 @@ export function RegistrationPaymentPage() {
     return events.find((e) => e.event_id === id) ?? null;
   }, [activeRegistration, events, parsedEventId]);
 
+  const isTournament = targetEvent?.event_type === 'tournament';
+  const targetTournament = useMemo(() => {
+    if (!isTournament || !targetEvent) return undefined;
+    return tournamentDetails.find((td) => td.event_id === targetEvent.event_id);
+  }, [isTournament, targetEvent, tournamentDetails]);
+
   const paymentStatusRow = useMemo(() => {
     if (!activeRegistration) return null;
     return (
@@ -138,32 +214,67 @@ export function RegistrationPaymentPage() {
     : 0;
 
   const feePerPlayer = targetEvent
-    ? Math.round((totalEventCost / targetEvent.max_participants) * 100) / 100
+    ? targetEvent.event_type === 'tournament' &&
+      typeof targetEvent.registration_fee === 'number' &&
+      targetEvent.registration_fee > 0
+      ? targetEvent.registration_fee
+      : Math.round((totalEventCost / targetEvent.max_participants) * 100) / 100
     : 0;
 
-  const maxPayable = paymentStatusRow
+  const verifiedAmount = paymentStatusRow?.total_verified ?? 0;
+  const pendingAmount = paymentStatusRow?.pending_amount ?? 0;
+  const amountDue = paymentStatusRow?.amount_due ?? feePerPlayer;
+  const remainingDue = paymentStatusRow
     ? paymentStatusRow.remaining_due
     : feePerPlayer;
+  const uncoveredDue = Math.max(
+    0,
+    Math.round((amountDue - (verifiedAmount + pendingAmount)) * 100) / 100,
+  );
+  const isFullyVerified = Boolean(paymentStatusRow) && remainingDue <= 0;
+  const isAllCoveredByPending =
+    Boolean(paymentStatusRow) && remainingDue > 0 && uncoveredDue <= 0;
 
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('QRIS');
-  const [amountInput, setAmountInput] = useState<string>(
-    maxPayable > 0 ? String(maxPayable) : '0',
-  );
-  const [feedback, setFeedback] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(() =>
-    locState?.successMessage
-      ? { type: 'success', message: locState.successMessage }
-      : null,
+
+  const availablePaymentOptions = useMemo(
+    () =>
+      isTournament
+        ? PAYMENT_OPTIONS.filter((opt) => opt.value !== 'Tunai')
+        : PAYMENT_OPTIONS,
+    [isTournament],
   );
 
-  // Sync default input when switching registration/event or after payment
   useEffect(() => {
-    setAmountInput(maxPayable > 0 ? String(maxPayable) : '0');
-  }, [maxPayable, parsedRegId, parsedEventId]);
+    if (isTournament && selectedMethod === 'Tunai') {
+      setSelectedMethod('QRIS');
+    }
+  }, [isTournament, selectedMethod]);
+  const [amountInput, setAmountInput] = useState<string>(
+    uncoveredDue > 0 ? String(uncoveredDue) : '0',
+  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sessionAccountNumber] = useState<string>(() =>
+    generateDummyAccountNumber(),
+  );
+  const [copiedAccount, setCopiedAccount] = useState(false);
 
-  // Event venue & schedule details
+  const [pendingInstruction, setPendingInstruction] =
+    useState<PendingInstruction | null>(null);
+  const [submittedReceipt, setSubmittedReceipt] =
+    useState<SubmittedReceipt | null>(() => locState?.submittedReceipt ?? null);
+
+  useEffect(() => {
+    if (locState?.submittedReceipt) {
+      setSubmittedReceipt(locState.submittedReceipt);
+      setPendingInstruction(null);
+    }
+  }, [locState?.submittedReceipt]);
+
+  useEffect(() => {
+    setAmountInput(uncoveredDue > 0 ? String(uncoveredDue) : '0');
+  }, [uncoveredDue, parsedRegId, parsedEventId]);
+
   const eventScheduleMeta = useMemo(() => {
     if (!targetEvent) return null;
     const gor = gors.find((g) => g.gor_id === targetEvent.gor_id);
@@ -196,136 +307,144 @@ export function RegistrationPaymentPage() {
     };
   }, [courtSchedules, courts, gors, targetEvent]);
 
-  // Full payment history for logged-in user
-  const userPaymentHistory = useMemo(() => {
-    const myRegIds = new Set(
-      registrations
-        .filter((r) => r.player_id === currentUserId)
-        .map((r) => r.registration_id),
-    );
-
-    return payments
-      .filter((p) => myRegIds.has(p.registration_id))
-      .map((p) => {
-        const reg = registrations.find(
-          (r) => r.registration_id === p.registration_id,
-        );
-        const ev = reg
-          ? events.find((e) => e.event_id === reg.event_id)
-          : undefined;
-        const gor = ev ? gors.find((g) => g.gor_id === ev.gor_id) : undefined;
-        return {
-          ...p,
-          eventTitle: ev?.title ?? 'Event',
-          gorName: gor?.gor_name ?? 'GOR Platinum',
-        };
-      })
-      .sort((a, b) => b.payment_date.localeCompare(a.payment_date));
-  }, [currentUserId, events, gors, payments, registrations]);
-
-  const parsedAmount = Number(amountInput);
+  const parsedAmount = isTournament ? uncoveredDue : Number(amountInput);
   const isPayDisabled =
     !targetEvent ||
-    maxPayable <= 0 ||
+    isFullyVerified ||
+    isAllCoveredByPending ||
+    uncoveredDue <= 0 ||
     !Number.isFinite(parsedAmount) ||
     parsedAmount <= 0 ||
-    parsedAmount > maxPayable;
+    parsedAmount > uncoveredDue;
 
-  const handleCheckoutSubmit = (event?: FormEvent) => {
-    event?.preventDefault();
+  // Actually records payment with status 'pending' and moves to confirmation view
+  const recordPaymentAndConfirm = (amount: number, method: PaymentMethod) => {
     if (!session || !targetEvent) return;
 
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setFeedback({
-        type: 'error',
-        message: 'Nominal pembayaran harus lebih dari Rp 0.',
-      });
-      return;
-    }
-
-    if (parsedAmount > maxPayable) {
-      setFeedback({
-        type: 'error',
-        message: `Nominal melebihi sisa tagihan (${formatRupiah(maxPayable)}).`,
-      });
-      return;
-    }
+    const receipt: SubmittedReceipt = {
+      amountPaid: amount,
+      paymentMethod: method,
+      submittedAt: new Date().toISOString(),
+    };
 
     if (isEventMode) {
       const regRes = registerPlayer(targetEvent.event_id, session.user_id);
       if (!regRes.ok || !regRes.data) {
-        setFeedback({
-          type: 'error',
-          message: regRes.error ?? 'Gagal mendaftar ke kegiatan.',
-        });
+        setPendingInstruction(null);
+        setErrorMessage(regRes.error ?? 'Gagal mendaftar ke kegiatan.');
         return;
       }
 
-      const payRes = submitPayment(
-        regRes.data.registration_id,
-        parsedAmount,
-        selectedMethod,
-      );
+      const payRes = submitPayment(regRes.data.registration_id, amount, method);
       if (!payRes.ok) {
-        setFeedback({
-          type: 'error',
-          message: payRes.error ?? 'Pendaftaran berhasil, tetapi pembayaran gagal.',
-        });
+        setPendingInstruction(null);
+        setErrorMessage(
+          payRes.error ?? 'Pendaftaran berhasil, tetapi pembayaran gagal.',
+        );
         return;
       }
 
-      const successMsg = `Pendaftaran berhasil & pembayaran ${formatRupiah(parsedAmount)} via ${selectedMethod} tercatat dengan status pending menunggu verifikasi Host.`;
+      setErrorMessage(null);
+      setPendingInstruction(null);
       navigate(`/player/checkout/${regRes.data.registration_id}`, {
         replace: true,
-        state: { successMessage: successMsg },
+        state: { submittedReceipt: receipt },
       });
       return;
     }
 
     if (!activeRegistration) {
-      setFeedback({
-        type: 'error',
-        message: 'Data pendaftaran tidak ditemukan.',
-      });
+      setPendingInstruction(null);
+      setErrorMessage('Data pendaftaran tidak ditemukan.');
       return;
     }
 
     const payRes = submitPayment(
       activeRegistration.registration_id,
-      parsedAmount,
-      selectedMethod,
+      amount,
+      method,
     );
     if (!payRes.ok) {
-      setFeedback({
-        type: 'error',
-        message: payRes.error ?? 'Gagal mencatat pembayaran.',
-      });
+      setPendingInstruction(null);
+      setErrorMessage(payRes.error ?? 'Gagal mencatat pembayaran.');
       return;
     }
 
-    setFeedback({
-      type: 'success',
-      message: `Pembayaran ${formatRupiah(parsedAmount)} via ${selectedMethod} berhasil dicatat dengan status pending menunggu verifikasi Host.`,
+    setErrorMessage(null);
+    setPendingInstruction(null);
+    setSubmittedReceipt(receipt);
+  };
+
+  const handleCheckoutSubmit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (!session || !targetEvent) return;
+
+    if (isAllCoveredByPending) {
+      setErrorMessage(
+        'Seluruh tagihan sudah dikirim dan sedang menunggu verifikasi Host.',
+      );
+      return;
+    }
+
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setErrorMessage('Nominal pembayaran harus lebih dari Rp 0.');
+      return;
+    }
+
+    if (parsedAmount > uncoveredDue) {
+      setErrorMessage(
+        `Nominal melebihi sisa tagihan yang belum dibayarkan (${formatRupiah(uncoveredDue)}).`,
+      );
+      return;
+    }
+
+    setErrorMessage(null);
+
+    // Tunai -> directly record pending payment & show waiting confirmation
+    if (selectedMethod === 'Tunai') {
+      recordPaymentAndConfirm(parsedAmount, 'Tunai');
+      return;
+    }
+
+    // QRIS or Transfer Bank -> show payment instructions step first
+    setCopiedAccount(false);
+    setPendingInstruction({
+      amountPaid: parsedAmount,
+      paymentMethod: selectedMethod,
+      bankName: 'Bank BCA',
+      accountNumber: sessionAccountNumber,
     });
   };
 
+  const handleCopyAccount = async () => {
+    if (!pendingInstruction) return;
+    const rawDigits = pendingInstruction.accountNumber.replace(/\s+/g, '');
+    try {
+      await navigator.clipboard.writeText(rawDigits);
+    } catch {
+      // Clipboard fallback ignored silently
+    }
+    setCopiedAccount(true);
+    window.setTimeout(() => setCopiedAccount(false), 2000);
+  };
+
   const backTo = isEventMode ? '/player' : '/player/activities';
-  const backLabel = isEventMode ? 'Back to Events' : 'Back to Activities';
+  const backLabel = isEventMode ? 'Kembali' : 'Kembali ke My Activities';
 
   if (!targetEvent) {
     return (
       <CheckoutLayout backTo={backTo} backLabel={backLabel}>
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 flex flex-col gap-4">
-          <h1 className="font-display text-2xl font-bold text-deep-navy">
+          <h1 className="font-display text-2xl font-bold text-zinc-900">
             Data Pendaftaran / Event Tidak Ditemukan
           </h1>
-          <p className="text-sm text-text-secondary">
+          <p className="text-sm text-zinc-500">
             Periksa kembali tautan checkout atau pilih kegiatan dari halaman My
             Activities.
           </p>
           <Link
             to="/player/activities"
-            className="self-start inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-sm bg-primary text-on-primary text-sm font-semibold"
+            className="self-start inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-brand text-white text-sm font-semibold"
           >
             Kembali ke My Activities
           </Link>
@@ -336,350 +455,671 @@ export function RegistrationPaymentPage() {
 
   return (
     <CheckoutLayout backTo={backTo} backLabel={backLabel}>
-      {/* Top Mint Gradient Header Band */}
-      <section className="w-full bg-gradient-to-b from-surface-low to-background py-6 md:py-10 border-b border-outline-variant">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`px-3 py-0.5 rounded-full text-xs font-semibold ${
-                targetEvent.event_type === 'tournament'
-                  ? 'bg-neon-yellow text-on-neon-yellow'
-                  : 'bg-primary-container text-on-primary-container'
-              }`}
-            >
-              {targetEvent.event_type === 'tournament'
-                ? 'Tournament Entry • Fee Split'
-                : 'Sparring Entry • Fee Split'}
-            </span>
-            {paymentStatusRow && (
-              <StatusBadge status={paymentStatusRow.payment_state} />
-            )}
-          </div>
-          <h1 className="font-display text-2xl md:text-4xl font-bold text-deep-navy tracking-tight">
-            Registration &amp; Payment
-          </h1>
-          <p className="text-sm md:text-base text-text-secondary">
-            Selesaikan bagian biaya peserta untuk{' '}
-            <strong className="text-deep-navy">{targetEvent.title}</strong> di{' '}
-            {eventScheduleMeta?.gorName}.
-          </p>
-        </div>
-      </section>
-
-      {/* Main 2-Column Checkout Band */}
-      <section className="w-full bg-surface py-8 md:py-12 border-b border-outline-variant">
-        <form
-          onSubmit={handleCheckoutSubmit}
-          className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
-        >
-          {/* Left Column: Payment Method + Installment Input */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
-            {feedback && (
-              <div
-                role="status"
-                className={`flex items-start gap-2.5 px-4 py-3.5 rounded-sm text-xs sm:text-sm font-semibold ${
-                  feedback.type === 'success'
-                    ? 'bg-success-container text-on-success-container'
-                    : 'bg-error-container text-on-error-container'
-                }`}
-              >
-                {feedback.type === 'success' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                )}
-                <span>{feedback.message}</span>
+      {/* STEP 3: CONFIRMATION VIEW ("Menunggu Verifikasi Host") */}
+      {submittedReceipt ? (
+        <section className="w-full bg-[#F6F8F6] py-10 md:py-14 border-b border-zinc-200/80">
+          <div className="max-w-2xl mx-auto px-4 sm:px-6 flex flex-col gap-6">
+            <div className="rounded-xl bg-white border border-zinc-200/80 p-6 sm:p-8 flex flex-col gap-6">
+              <div className="flex flex-col gap-3">
+                <span className="h-11 w-11 rounded-full bg-[#EEF4F0] border border-[#C7DBCF] text-emerald-brand flex items-center justify-center">
+                  <Clock className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tracking-tight">
+                  Pembayaran Menunggu Verifikasi
+                </h1>
+                <p className="text-sm text-zinc-600 leading-relaxed">
+                  {submittedReceipt.paymentMethod === 'Tunai'
+                    ? 'Permintaan pembayaran tunai kamu sudah tercatat. Silakan bayar langsung ke Host saat check-in di GOR agar status registrasi segera menjadi Confirmed.'
+                    : 'Pembayaran kamu sudah tercatat dan akan segera dicek oleh Host. Status registrasi otomatis menjadi Confirmed setelah diverifikasi.'}
+                </p>
               </div>
-            )}
 
-            <div>
-              <h2 className="font-display text-xl md:text-2xl font-bold text-deep-navy">
-                Select Payment Method
-              </h2>
-              <p className="text-sm text-text-secondary mt-1">
-                Pilih metode pembayaran sesuai ketentuan REDIGO. Pembayaran baru
-                akan berstatus <strong>pending</strong> hingga diverifikasi Host.
-              </p>
-            </div>
+              <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80 text-sm">
+                <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <span className="text-zinc-500">Event &amp; Jadwal</span>
+                  <div className="sm:text-right">
+                    <p className="font-semibold text-zinc-900">
+                      {targetEvent.title}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {eventScheduleMeta?.gorName} •{' '}
+                      {formatDateWithDayId(eventScheduleMeta?.date ?? '')}
+                      {eventScheduleMeta?.timeRange
+                        ? ` (${eventScheduleMeta.timeRange})`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="divide-y divide-outline-variant border-y border-outline-variant">
-              {PAYMENT_OPTIONS.map((option) => {
-                const isSelected = selectedMethod === option.value;
-                const Icon = option.icon;
-                return (
-                  <label
-                    key={option.value}
-                    className={`py-4 md:py-5 px-3 md:px-4 border-l-4 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'border-primary-green bg-surface-low/70'
-                        : 'border-transparent hover:bg-background/60'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5 md:gap-4">
-                      <input
-                        type="radio"
-                        name="payment_method"
-                        value={option.value}
-                        checked={isSelected}
-                        onChange={() => setSelectedMethod(option.value)}
-                        className="h-5 w-5 accent-primary cursor-pointer"
-                      />
-                      <span
-                        className={`h-10 w-10 rounded-sm flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-primary text-on-primary'
-                            : 'bg-surface-mid text-primary'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <p className="text-sm md:text-base font-semibold text-deep-navy">
-                          {option.title}
-                        </p>
-                        <p className="text-xs md:text-sm text-text-secondary">
-                          {option.description}
-                        </p>
-                      </div>
-                    </div>
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Metode Pembayaran</span>
+                  <span className="font-semibold text-zinc-900">
+                    {submittedReceipt.paymentMethod}
+                  </span>
+                </div>
 
-                    {option.tag && (
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
-                          option.highlightTag
-                            ? 'bg-electric-lime text-on-electric-lime'
-                            : 'text-text-secondary'
-                        }`}
-                      >
-                        {option.tag}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Nominal yang Dikirim</span>
+                  <span className="font-display text-lg font-bold text-emerald-brand tabular-nums">
+                    {formatRupiah(submittedReceipt.amountPaid)}
+                  </span>
+                </div>
 
-            {/* Installment / Amount Input */}
-            <div className="pt-2 flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="payment-amount"
-                  className="text-xs font-bold uppercase tracking-wider text-primary"
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Status</span>
+                  <StatusBadge status="pending" />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                <Link
+                  to="/player/activities"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors"
                 >
-                  Nominal Pembayaran (Cicilan / Penuh)
-                </label>
-                {maxPayable > 0 && (
-                  <div className="flex items-center gap-2">
+                  <span>Lihat di My Activities</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/player/events"
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-700 hover:border-zinc-400 transition-colors"
+                >
+                  Cari Event Lain
+                </Link>
+              </div>
+
+              {!isTournament && uncoveredDue > 0 && (
+                <div className="pt-2 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+                  <span>
+                    Sisa tagihan belum dibayar:{' '}
+                    <strong className="text-zinc-800 tabular-nums">
+                      {formatRupiah(uncoveredDue)}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubmittedReceipt(null)}
+                    className="font-semibold text-emerald-brand hover:underline cursor-pointer"
+                  >
+                    Lakukan pembayaran lainnya
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : pendingInstruction ? (
+        /* STEP 2: PAYMENT INSTRUCTIONS SUB-VIEW (QRIS / TRANSFER BANK) */
+        <section className="w-full bg-[#F6F8F6] py-8 md:py-12 border-b border-zinc-200/80">
+          <div className="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Instruction Panel */}
+            <div className="lg:col-span-7 rounded-xl bg-white border border-zinc-200/80 p-6 sm:p-8 flex flex-col gap-6">
+              {pendingInstruction.paymentMethod === 'QRIS' ? (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-emerald-brand">
+                      Langkah Pembayaran • QRIS
+                    </span>
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tracking-tight">
+                      Scan QRIS untuk Membayar
+                    </h1>
+                    <p className="text-sm text-zinc-500">
+                      {targetEvent.title} • {eventScheduleMeta?.gorName}
+                    </p>
+                  </div>
+
+                  <div className="py-4 border-y border-zinc-200/80 flex items-baseline justify-between gap-4">
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+                      Nominal Pembayaran
+                    </span>
+                    <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-brand tabular-nums">
+                      {formatRupiah(pendingInstruction.amountPaid)}
+                    </span>
+                  </div>
+
+                  {/* Dummy QR Code Card */}
+                  <div className="flex flex-col items-center gap-3 py-4">
+                    <div className="p-4 rounded-xl bg-white border border-zinc-200/80">
+                      <DummyQrisSvg />
+                    </div>
+                    <div className="text-center flex flex-col items-center gap-1">
+                      <p className="text-xs font-semibold text-zinc-800">
+                        REDIGO • GOR Platinum Malang
+                      </p>
+                      <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500 text-[11px] font-medium">
+                        QRIS Demo — hanya untuk simulasi
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                     <button
                       type="button"
                       onClick={() =>
-                        setAmountInput(String(Math.round(maxPayable / 2)))
+                        recordPaymentAndConfirm(
+                          pendingInstruction.amountPaid,
+                          'QRIS',
+                        )
                       }
-                      className="px-2.5 py-1 rounded-full bg-surface-low text-deep-navy text-xs font-semibold hover:bg-surface-mid transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
                     >
-                      Cicil 50% ({formatRupiah(Math.round(maxPayable / 2))})
+                      <span>Saya Sudah Bayar</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAmountInput(String(maxPayable))}
-                      className="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold hover:bg-electric-lime transition-colors cursor-pointer"
+                      onClick={() => setPendingInstruction(null)}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-4 py-3 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-600 hover:border-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
                     >
-                      Bayar Penuh ({formatRupiah(maxPayable)})
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Ganti Metode</span>
                     </button>
                   </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 border-b border-outline focus-within:border-primary pb-2">
-                <span className="text-base font-semibold text-text-secondary">
-                  Rp
-                </span>
-                <input
-                  id="payment-amount"
-                  type="number"
-                  min={1}
-                  max={maxPayable > 0 ? maxPayable : undefined}
-                  step="any"
-                  disabled={maxPayable <= 0}
-                  value={amountInput}
-                  onChange={(e) => {
-                    setAmountInput(e.target.value);
-                    if (feedback?.type === 'error') setFeedback(null);
-                  }}
-                  className="w-full bg-transparent border-0 p-0 focus:outline-none focus:ring-0 text-lg font-bold text-deep-navy tabular-nums disabled:opacity-50"
-                />
-              </div>
-              <p className="text-xs text-text-secondary">
-                {maxPayable > 0
-                  ? `Rentang valid: lebih dari Rp 0 hingga maksimal sisa tagihan ${formatRupiah(maxPayable)}.`
-                  : 'Seluruh tagihan untuk pendaftaran ini sudah terverifikasi lunas.'}
-              </p>
-            </div>
-          </div>
-
-          {/* Right Column: Registration Summary */}
-          <aside className="lg:col-span-5 pt-6 border-t-4 border-primary-green flex flex-col gap-5 lg:sticky lg:top-24">
-            <h2 className="font-display text-xl md:text-2xl font-bold text-deep-navy">
-              Registration Summary
-            </h2>
-
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <StatusBadge status={targetEvent.event_type} size="sm" />
-                <StatusBadge status={targetEvent.status} size="sm" />
-              </div>
-              <p className="text-lg font-semibold text-deep-navy">
-                {targetEvent.title}
-              </p>
-              <p className="text-sm text-text-secondary">
-                {eventScheduleMeta?.gorName} • {eventScheduleMeta?.courtsLabel}
-              </p>
-              <p className="text-sm text-text-secondary">
-                {formatDateWithDayId(eventScheduleMeta?.date ?? '')}
-                {eventScheduleMeta?.timeRange
-                  ? ` • ${eventScheduleMeta.timeRange}`
-                  : ''}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2.5 py-4 border-y border-outline-variant text-sm">
-              <div className="flex justify-between text-text-secondary">
-                <span>Biaya Lapangan</span>
-                <span className="font-semibold text-deep-navy tabular-nums">
-                  {formatRupiah(targetEvent.court_fee)}
-                </span>
-              </div>
-              <div className="flex justify-between text-text-secondary">
-                <span>Biaya Kok (Shuttlecock)</span>
-                <span className="font-semibold text-deep-navy tabular-nums">
-                  {formatRupiah(targetEvent.shuttlecock_fee)}
-                </span>
-              </div>
-              {targetEvent.other_fee > 0 && (
-                <div className="flex justify-between text-text-secondary">
-                  <span>Biaya Lainnya</span>
-                  <span className="font-semibold text-deep-navy tabular-nums">
-                    {formatRupiah(targetEvent.other_fee)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between text-text-secondary pt-2 border-t border-outline-variant/60">
-                <span>
-                  Split-Bill ({targetEvent.max_participants} kuota peserta)
-                </span>
-                <span className="font-semibold text-deep-navy tabular-nums">
-                  {formatRupiah(feePerPlayer)} / peserta
-                </span>
-              </div>
-
-              {paymentStatusRow && (
+                </>
+              ) : (
                 <>
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Sudah Terverifikasi</span>
-                    <span className="font-semibold text-primary tabular-nums">
-                      {formatRupiah(paymentStatusRow.total_verified)}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-emerald-brand">
+                      Langkah Pembayaran • Transfer Bank
+                    </span>
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tracking-tight">
+                      Instruksi Transfer Bank
+                    </h1>
+                    <p className="text-sm text-zinc-500">
+                      {targetEvent.title} • {eventScheduleMeta?.gorName}
+                    </p>
+                  </div>
+
+                  <div className="py-4 border-y border-zinc-200/80 flex items-baseline justify-between gap-4">
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+                      Nominal Transfer
+                    </span>
+                    <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-brand tabular-nums">
+                      {formatRupiah(pendingInstruction.amountPaid)}
                     </span>
                   </div>
-                  {paymentStatusRow.pending_amount > 0 && (
-                    <div className="flex justify-between text-warning">
-                      <span>Menunggu Verifikasi (Pending)</span>
-                      <span className="font-semibold tabular-nums">
-                        {formatRupiah(paymentStatusRow.pending_amount)}
+
+                  {/* Dummy Bank Account Details */}
+                  <div className="rounded-xl bg-[#F6F8F6] border border-zinc-200/80 px-5 divide-y divide-zinc-200/80 text-sm">
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Bank Tujuan</span>
+                      <span className="font-semibold text-zinc-900">
+                        {pendingInstruction.bankName}
                       </span>
                     </div>
-                  )}
+
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Nomor Rekening</span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-display text-base font-bold text-zinc-900 tabular-nums tracking-wide">
+                          {pendingInstruction.accountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyAccount}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:border-emerald-brand hover:text-emerald-brand transition-colors cursor-pointer"
+                        >
+                          {copiedAccount ? (
+                            <>
+                              <Check
+                                className="h-3.5 w-3.5 text-emerald-brand"
+                                aria-hidden="true"
+                              />
+                              <span className="text-emerald-brand">
+                                Tersalin
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Salin</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Atas Nama</span>
+                      <span className="font-semibold text-zinc-900">
+                        REDIGO Demo Account
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-zinc-500">
+                    Rekening dummy — hanya untuk simulasi. Jangan melakukan
+                    transfer uang asli ke nomor rekening di atas.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        recordPaymentAndConfirm(
+                          pendingInstruction.amountPaid,
+                          'Transfer Bank',
+                        )
+                      }
+                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                    >
+                      <span>Saya Sudah Transfer</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingInstruction(null)}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-4 py-3 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-600 hover:border-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Ganti Metode</span>
+                    </button>
+                  </div>
                 </>
               )}
             </div>
 
-            <div className="flex items-baseline justify-between">
-              <span className="text-base font-semibold text-deep-navy">
-                Total Due
-              </span>
-              <span className="font-display text-2xl md:text-3xl font-bold text-primary tabular-nums">
-                {formatRupiah(maxPayable)}
-              </span>
-            </div>
+            {/* Right: Compact Bill Summary */}
+            <aside className="lg:col-span-5 rounded-xl bg-[#EEF4F0] border border-[#C7DBCF] p-6 flex flex-col gap-4">
+              <h2 className="font-display text-base font-bold text-zinc-900">
+                Ringkasan Tagihan
+              </h2>
 
-            <button
-              type="submit"
-              disabled={isPayDisabled}
-              className="hidden md:inline-flex w-full items-center justify-center min-h-[48px] px-6 py-3 rounded-sm bg-primary text-on-primary text-sm font-semibold hover:bg-primary-green hover:text-on-primary-green disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            >
-              {maxPayable <= 0
-                ? 'Sudah Lunas'
-                : `Pay ${formatRupiah(Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : maxPayable)}`}
-            </button>
-          </aside>
-        </form>
-      </section>
+              <div className="flex flex-col gap-1">
+                <p className="text-sm font-semibold text-zinc-900">
+                  {targetEvent.title}
+                </p>
+                <p className="text-xs text-zinc-600">
+                  {eventScheduleMeta?.gorName} • {eventScheduleMeta?.courtsLabel}
+                </p>
+                <p className="text-xs text-zinc-600">
+                  {formatDateWithDayId(eventScheduleMeta?.date ?? '')}
+                  {eventScheduleMeta?.timeRange
+                    ? ` • ${eventScheduleMeta.timeRange}`
+                    : ''}
+                </p>
+              </div>
 
-      {/* Payment History Band */}
-      <section
-        aria-labelledby="payment-history-heading"
-        className="w-full bg-background py-8 md:py-12 flex-1"
-      >
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-5">
-          <div>
-            <h2
-              id="payment-history-heading"
-              className="font-display text-xl md:text-2xl font-bold text-deep-navy"
-            >
-              Payment History
-            </h2>
-            <p className="text-sm text-text-secondary mt-1">
-              Riwayat seluruh pembayaran sparring &amp; turnamen untuk{' '}
-              {session?.name}.
-            </p>
-          </div>
-
-          {userPaymentHistory.length === 0 ? (
-            <p className="text-sm text-text-secondary py-6 border-y border-outline-variant">
-              Belum ada transaksi pembayaran yang tercatat.
-            </p>
-          ) : (
-            <div className="divide-y divide-outline-variant border-y border-outline-variant">
-              {userPaymentHistory.map((item) => (
-                <div
-                  key={item.payment_id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4"
-                >
-                  <div>
-                    <p className="text-sm md:text-base font-semibold text-deep-navy">
-                      {item.eventTitle}
-                    </p>
-                    <p className="text-xs md:text-sm text-text-secondary">
-                      {item.gorName} • {item.payment_method} •{' '}
-                      {formatDateTimeId(item.payment_date)}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-4">
-                    <span className="text-sm font-semibold text-deep-navy tabular-nums">
-                      {formatRupiah(item.amount_paid)}
-                    </span>
-                    <StatusBadge status={item.payment_status} />
-                  </div>
+              <div className="divide-y divide-[#C7DBCF]/70 border-y border-[#C7DBCF]/80 text-sm">
+                <div className="py-2.5 flex justify-between text-zinc-600">
+                  <span>Metode</span>
+                  <span className="font-semibold text-zinc-900">
+                    {pendingInstruction.paymentMethod}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+                <div className="py-2.5 flex justify-between text-zinc-600">
+                  <span>Total Tagihan</span>
+                  <span className="font-semibold text-zinc-900 tabular-nums">
+                    {formatRupiah(amountDue)}
+                  </span>
+                </div>
+                <div className="py-2.5 flex justify-between text-zinc-800 font-semibold">
+                  <span>Dibayar Sekarang</span>
+                  <span className="text-emerald-brand tabular-nums">
+                    {formatRupiah(pendingInstruction.amountPaid)}
+                  </span>
+                </div>
+              </div>
 
-      {/* Mobile Sticky Bottom Pay CTA */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-outline-variant p-4">
-        <button
-          type="button"
-          disabled={isPayDisabled}
-          onClick={() => handleCheckoutSubmit()}
-          className="w-full inline-flex items-center justify-center min-h-[48px] px-5 py-2.5 rounded-sm bg-primary text-on-primary text-sm font-semibold hover:bg-primary-green hover:text-on-primary-green disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-        >
-          {maxPayable <= 0
-            ? 'Sudah Lunas'
-            : `Pay ${formatRupiah(Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : maxPayable)}`}
-        </button>
-      </div>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Setelah kamu klik konfirmasi, pembayaran akan masuk ke antrean
+                verifikasi Host dengan status <strong>Pending</strong>.
+              </p>
+            </aside>
+          </div>
+        </section>
+      ) : (
+        /* STEP 1: PAYMENT METHOD & AMOUNT FORM */
+        <>
+          <section className="w-full bg-gradient-to-b from-[#EDF4F0]/90 to-[#F6F8F6] py-6 md:py-9 border-b border-zinc-200/80">
+            <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={targetEvent.event_type} size="sm" />
+                {paymentStatusRow && (
+                  <StatusBadge status={paymentStatusRow.payment_state} size="sm" />
+                )}
+              </div>
+              <h1 className="font-display text-2xl md:text-4xl font-bold text-zinc-900 tracking-tight">
+                Registration &amp; Payment
+              </h1>
+              <p className="text-sm md:text-base text-zinc-500">
+                Selesaikan{' '}
+                {isTournament ? 'biaya pendaftaran' : 'bagian biaya peserta'}{' '}
+                untuk{' '}
+                <strong className="text-zinc-900">{targetEvent.title}</strong> di{' '}
+                {eventScheduleMeta?.gorName}.
+              </p>
+            </div>
+          </section>
+
+          <section className="w-full bg-white py-8 md:py-12 border-b border-zinc-200/80">
+            <form
+              onSubmit={handleCheckoutSubmit}
+              className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
+            >
+              <div className="lg:col-span-7 flex flex-col gap-6">
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 px-4 py-3.5 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+                  >
+                    <AlertCircle
+                      className="h-4 w-4 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
+
+                {isAllCoveredByPending && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-3 px-4 py-4 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs sm:text-sm"
+                  >
+                    <Clock
+                      className="h-4 w-4 shrink-0 mt-0.5 text-amber-700"
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-col gap-1">
+                      <p className="font-semibold">
+                        Seluruh tagihan sudah menunggu verifikasi Host
+                      </p>
+                      <p className="text-amber-800/90">
+                        Total pembayaran terverifikasi dan pending sudah menutupi
+                        tagihan ({formatRupiah(amountDue)}). Kamu tidak perlu
+                        mengirim pembayaran ulang.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h2 className="font-display text-xl md:text-2xl font-bold text-zinc-900">
+                    Select Payment Method
+                  </h2>
+                  <p className="text-sm text-zinc-500 mt-1">
+                    Pilih metode pembayaran sesuai ketentuan REDIGO. Pembayaran
+                    baru berstatus <strong>pending</strong> hingga diverifikasi
+                    Host.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80">
+                  {availablePaymentOptions.map((option) => {
+                    const isSelected = selectedMethod === option.value;
+                    const Icon = option.icon;
+                    return (
+                      <label
+                        key={option.value}
+                        className={`py-4 md:py-5 px-3 md:px-4 border-l-4 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'border-emerald-brand bg-[#EEF4F0]/70'
+                            : 'border-transparent hover:bg-zinc-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3.5 md:gap-4">
+                          <input
+                            type="radio"
+                            name="payment_method"
+                            value={option.value}
+                            checked={isSelected}
+                            disabled={isFullyVerified || isAllCoveredByPending}
+                            onChange={() => setSelectedMethod(option.value)}
+                            className="h-4 w-4 accent-emerald-brand cursor-pointer"
+                          />
+                          <span
+                            className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'bg-emerald-brand text-white'
+                                : 'bg-zinc-100 text-zinc-700'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <p className="text-sm md:text-base font-semibold text-zinc-900">
+                              {option.title}
+                            </p>
+                            <p className="text-xs md:text-sm text-zinc-500">
+                              {option.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        {option.tag && (
+                          <span className="text-xs font-medium text-zinc-500 shrink-0">
+                            {option.tag}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {isTournament ? (
+                  <div className="pt-2 flex flex-col gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-600">
+                      Biaya Pendaftaran (Flat)
+                    </span>
+                    <div className="flex items-baseline justify-between border-b border-zinc-200 pb-2.5">
+                      <span className="font-display text-2xl font-bold text-zinc-900 tabular-nums">
+                        {formatRupiah(uncoveredDue > 0 ? uncoveredDue : amountDue)}
+                      </span>
+                      <span className="text-xs font-medium text-emerald-brand">
+                        Pembayaran Penuh
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      {isFullyVerified
+                        ? 'Biaya pendaftaran turnamen ini sudah terverifikasi lunas.'
+                        : isAllCoveredByPending
+                          ? 'Menunggu Host memverifikasi pembayaran pending kamu.'
+                          : 'Turnamen menggunakan biaya pendaftaran tetap per peserta (tanpa cicilan).'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="pt-2 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="payment-amount"
+                        className="text-xs font-semibold uppercase tracking-wider text-zinc-600"
+                      >
+                        Nominal Pembayaran (Cicilan / Penuh)
+                      </label>
+                      {uncoveredDue > 0 && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAmountInput(
+                                String(Math.round(uncoveredDue / 2)),
+                              )
+                            }
+                            className="px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-700 text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer"
+                          >
+                            Cicil 50% (
+                            {formatRupiah(Math.round(uncoveredDue / 2))})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAmountInput(String(uncoveredDue))}
+                            className="px-2.5 py-1 rounded-full bg-[#EEF4F0] text-emerald-brand text-xs font-semibold hover:bg-[#DFECE4] transition-colors cursor-pointer"
+                          >
+                            Bayar Penuh ({formatRupiah(uncoveredDue)})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 border-b border-zinc-300 focus-within:border-emerald-brand pb-2">
+                      <span className="text-base font-semibold text-zinc-500">
+                        Rp
+                      </span>
+                      <input
+                        id="payment-amount"
+                        type="number"
+                        min={1}
+                        max={uncoveredDue > 0 ? uncoveredDue : undefined}
+                        step="any"
+                        disabled={isFullyVerified || isAllCoveredByPending}
+                        value={amountInput}
+                        onChange={(e) => {
+                          setAmountInput(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        className="w-full bg-transparent border-0 p-0 focus:outline-none focus:ring-0 text-lg font-bold text-zinc-900 tabular-nums disabled:opacity-50"
+                      />
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      {isFullyVerified
+                        ? 'Seluruh tagihan untuk pendaftaran ini sudah terverifikasi lunas.'
+                        : isAllCoveredByPending
+                          ? 'Menunggu Host memverifikasi pembayaran pending kamu.'
+                          : `Rentang valid: lebih dari Rp 0 hingga maksimal ${formatRupiah(uncoveredDue)}.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <aside className="lg:col-span-5 rounded-xl bg-[#EEF4F0] border border-[#C7DBCF] p-6 flex flex-col gap-5 lg:sticky lg:top-24">
+                <h2 className="font-display text-xl font-bold text-zinc-900">
+                  Registration Summary
+                </h2>
+
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <StatusBadge status={targetEvent.event_type} size="sm" />
+                    <StatusBadge status={targetEvent.status} size="sm" />
+                  </div>
+                  <p className="text-base font-semibold text-zinc-900">
+                    {targetEvent.title}
+                  </p>
+                  <p className="text-xs sm:text-sm text-zinc-600">
+                    {eventScheduleMeta?.gorName} • {eventScheduleMeta?.courtsLabel}
+                  </p>
+                  <p className="text-xs sm:text-sm text-zinc-600">
+                    {formatDateWithDayId(eventScheduleMeta?.date ?? '')}
+                    {eventScheduleMeta?.timeRange
+                      ? ` • ${eventScheduleMeta.timeRange}`
+                      : ''}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2.5 py-4 border-y border-[#C7DBCF]/80 text-sm">
+                  {isTournament ? (
+                    <>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Biaya Pendaftaran (Flat)</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(feePerPlayer)}
+                        </span>
+                      </div>
+                      {targetTournament?.prize_pool && (
+                        <div className="flex justify-between text-zinc-600">
+                          <span>Prize Pool</span>
+                          <span className="font-semibold text-emerald-brand tabular-nums">
+                            {formatRupiah(targetTournament.prize_pool)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Biaya Lapangan</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(targetEvent.court_fee)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Biaya Kok (Shuttlecock)</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(targetEvent.shuttlecock_fee)}
+                        </span>
+                      </div>
+                      {targetEvent.other_fee > 0 && (
+                        <div className="flex justify-between text-zinc-600">
+                          <span>Biaya Lainnya</span>
+                          <span className="font-semibold text-zinc-900 tabular-nums">
+                            {formatRupiah(targetEvent.other_fee)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-zinc-600 pt-2 border-t border-[#C7DBCF]/60">
+                        <span>
+                          Split-Bill ({targetEvent.max_participants} kuota
+                          peserta)
+                        </span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatRupiah(feePerPlayer)} / peserta
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {paymentStatusRow && (
+                    <>
+                      <div className="flex justify-between text-zinc-600">
+                        <span>Sudah Terverifikasi</span>
+                        <span className="font-semibold text-emerald-brand tabular-nums">
+                          {formatRupiah(verifiedAmount)}
+                        </span>
+                      </div>
+                      {pendingAmount > 0 && (
+                        <div className="flex justify-between text-amber-800">
+                          <span>Menunggu Verifikasi (Pending)</span>
+                          <span className="font-semibold tabular-nums">
+                            {formatRupiah(pendingAmount)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm font-semibold text-zinc-800">
+                    Sisa Belum Dibayar
+                  </span>
+                  <span className="font-display text-2xl md:text-3xl font-bold text-emerald-brand tabular-nums">
+                    {formatRupiah(uncoveredDue)}
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isPayDisabled}
+                  className="hidden md:inline-flex w-full items-center justify-center min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  {isFullyVerified
+                    ? 'Sudah Lunas'
+                    : isAllCoveredByPending
+                      ? 'Menunggu Verifikasi Host'
+                      : `Pay ${formatRupiah(Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : uncoveredDue)}`}
+                </button>
+              </aside>
+            </form>
+          </section>
+        </>
+      )}
+
+      {/* Mobile Sticky Bottom Pay CTA (only on Step 1 Form) */}
+      {!submittedReceipt && !pendingInstruction && (
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-zinc-200/80 p-4">
+          <button
+            type="button"
+            disabled={isPayDisabled}
+            onClick={() => handleCheckoutSubmit()}
+            className="w-full inline-flex items-center justify-center min-h-[48px] px-5 py-2.5 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            {isFullyVerified
+              ? 'Sudah Lunas'
+              : isAllCoveredByPending
+                ? 'Menunggu Verifikasi Host'
+                : `Pay ${formatRupiah(Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : uncoveredDue)}`}
+          </button>
+        </div>
+      )}
     </CheckoutLayout>
   );
 }

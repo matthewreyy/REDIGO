@@ -53,7 +53,7 @@ import type {
   UserRole,
 } from '../types/redigo';
 
-const STORE_STORAGE_KEY = 'redigo_mock_db_v2';
+const STORE_STORAGE_KEY = 'redigo_mock_db_v4';
 
 interface RedigoStoreState {
   users: User[];
@@ -167,6 +167,12 @@ interface RedigoContextValue extends RedigoStoreState {
     userId: number,
     payload: { name: string; phone_number: string },
   ) => ActionResult<User>;
+  registerAccount: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone_number?: string;
+  }) => ActionResult<User>;
   resetDemoData: () => void;
 }
 
@@ -247,10 +253,16 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     const paymentStatuses = getPaymentStatus();
     return state.events.map((ev) => {
       const evRows = paymentStatuses.filter((ps) => ps.event_id === ev.event_id);
+      const totalCost =
+        ev.event_type === 'tournament' &&
+        typeof ev.registration_fee === 'number' &&
+        ev.registration_fee > 0
+          ? ev.registration_fee * ev.max_participants
+          : ev.court_fee + ev.shuttlecock_fee + ev.other_fee;
       return {
         event_id: ev.event_id,
         title: ev.title,
-        total_cost: ev.court_fee + ev.shuttlecock_fee + ev.other_fee,
+        total_cost: totalCost,
         total_participants: evRows.length,
         total_billed: evRows.reduce((s, r) => s + r.amount_due, 0),
         total_collected: evRows.reduce((s, r) => s + r.total_verified, 0),
@@ -316,6 +328,12 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       const startTimes = schedules.map((s) => s.start_time).sort();
       const endTimes = schedules.map((s) => s.end_time).sort();
       const totalCost = ev.court_fee + ev.shuttlecock_fee + ev.other_fee;
+      const feePerPlayer =
+        ev.event_type === 'tournament' &&
+        typeof ev.registration_fee === 'number' &&
+        ev.registration_fee > 0
+          ? ev.registration_fee
+          : Math.round((totalCost / ev.max_participants) * 100) / 100;
 
       listings.push({
         event_id: ev.event_id,
@@ -328,7 +346,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         end_time: endTimes[endTimes.length - 1],
         target_skill_level: sparring?.target_skill_level ?? null,
         remaining_quota: quota.remaining_quota,
-        fee_per_player: Math.round((totalCost / ev.max_participants) * 100) / 100,
+        fee_per_player: feePerPlayer,
       });
     }
     return listings;
@@ -576,7 +594,11 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
       const totalCost = ev.court_fee + ev.shuttlecock_fee + ev.other_fee;
       const amountDue =
-        Math.round((totalCost / ev.max_participants) * 100) / 100;
+        ev.event_type === 'tournament' &&
+        typeof ev.registration_fee === 'number' &&
+        ev.registration_fee > 0
+          ? ev.registration_fee
+          : Math.round((totalCost / ev.max_participants) * 100) / 100;
 
       const newReg: Registration = {
         registration_id: nextRegId,
@@ -780,9 +802,14 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
           `${payload.event_type === 'sparring' ? 'Sparring' : 'Turnamen'} komunitas di GOR Platinum`,
         rules: payload.rules?.trim() ? payload.rules.trim() : null,
         max_participants: payload.max_participants,
-        court_fee: payload.court_fee,
-        shuttlecock_fee: payload.shuttlecock_fee,
-        other_fee: payload.other_fee,
+        court_fee: payload.event_type === 'tournament' ? 0 : payload.court_fee,
+        shuttlecock_fee:
+          payload.event_type === 'tournament' ? 0 : payload.shuttlecock_fee,
+        other_fee: payload.event_type === 'tournament' ? 0 : payload.other_fee,
+        registration_fee:
+          payload.event_type === 'tournament'
+            ? payload.registration_fee
+            : undefined,
         status: 'open',
         created_at: now,
       };
@@ -1192,6 +1219,58 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     [state.users],
   );
 
+  const registerAccount = useCallback(
+    (payload: {
+      name: string;
+      email: string;
+      password: string;
+      phone_number?: string;
+    }): ActionResult<User> => {
+      const trimmedName = payload.name.trim();
+      const normalizedEmail = payload.email.trim().toLowerCase();
+      if (!trimmedName) {
+        return { ok: false, error: 'Nama lengkap wajib diisi.' };
+      }
+      if (!normalizedEmail) {
+        return { ok: false, error: 'Alamat email wajib diisi.' };
+      }
+      // TODO: Hash password menggunakan bcrypt di backend API saat integrasi
+      if (!payload.password.trim()) {
+        return { ok: false, error: 'Password wajib diisi.' };
+      }
+      const alreadyExists = state.users.some(
+        (u) => u.email.toLowerCase() === normalizedEmail,
+      );
+      if (alreadyExists) {
+        return {
+          ok: false,
+          error: 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.',
+        };
+      }
+
+      const playerRole = state.roles.find((r) => r.role_name === 'player');
+      const nextUserId =
+        state.users.reduce((max, u) => Math.max(max, u.user_id), 0) + 1;
+      const newUser: User = {
+        user_id: nextUserId,
+        name: trimmedName,
+        email: normalizedEmail,
+        phone_number: payload.phone_number?.trim() || '081200000000',
+        created_at: new Date().toISOString(),
+      };
+
+      setState((prev) => ({
+        ...prev,
+        users: [...prev.users, newUser],
+        userRoles: playerRole
+          ? [...prev.userRoles, { user_id: nextUserId, role_id: playerRole.role_id }]
+          : prev.userRoles,
+      }));
+      return { ok: true, data: newUser };
+    },
+    [state.roles, state.users],
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = getInitialSeedState();
     setState(fresh);
@@ -1220,6 +1299,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       toggleUserRole,
       setUserRoles,
       updateUserProfile,
+      registerAccount,
       resetDemoData,
     }),
     [
@@ -1243,6 +1323,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       toggleUserRole,
       setUserRoles,
       updateUserProfile,
+      registerAccount,
       resetDemoData,
     ],
   );

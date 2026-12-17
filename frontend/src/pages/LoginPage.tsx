@@ -67,7 +67,11 @@ export function LoginPage() {
       );
       const totalCost = ev.court_fee + ev.shuttlecock_fee + ev.other_fee;
       const feePerPlayer =
-        Math.round((totalCost / ev.max_participants) * 100) / 100;
+        ev.event_type === 'tournament' &&
+        typeof ev.registration_fee === 'number' &&
+        ev.registration_fee > 0
+          ? ev.registration_fee
+          : Math.round((totalCost / ev.max_participants) * 100) / 100;
 
       return {
         event: ev,
@@ -90,7 +94,7 @@ export function LoginPage() {
 
       {/* Clean Minimal Brand Header */}
       <header className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-10 pt-6 sm:pt-8 flex items-center justify-between gap-4">
-        <BrandLogo variant="full" size="lg" />
+        <BrandLogo variant="full" size="lg" to="/" />
       </header>
 
       {/* Main Split 2-Column Content (Vertical Stack on Mobile) */}
@@ -190,12 +194,16 @@ export function LoginPage() {
                   <div className="mt-5 pt-4 border-t border-outline-variant/60 flex items-end justify-between gap-4">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-ink/45 block">
-                        Estimasi Patungan
+                        {item.event.event_type === 'tournament'
+                          ? 'Biaya Pendaftaran'
+                          : 'Patungan per Pemain'}
                       </span>
                       <p className="font-display text-xl sm:text-2xl font-extrabold text-ink tabular-nums mt-0.5">
                         {formatRupiah(item.feePerPlayer)}{' '}
                         <span className="text-xs font-medium text-ink/55">
-                          / pemain
+                          {item.event.event_type === 'tournament'
+                            ? '/ peserta'
+                            : '/ pemain'}
                         </span>
                       </p>
                     </div>

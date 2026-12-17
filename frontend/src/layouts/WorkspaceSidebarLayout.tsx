@@ -116,18 +116,6 @@ export function WorkspaceSidebarLayout({
             <p className="text-xs text-zinc-500 truncate">{contextSubtitle}</p>
           </div>
 
-          {otherRoles.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => handleSwitchRole(role)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-brand hover:underline cursor-pointer"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Beralih ke {ROLE_LABELS[role]}</span>
-            </button>
-          ))}
-
           <button
             type="button"
             onClick={handleLogout}
@@ -155,7 +143,7 @@ export function WorkspaceSidebarLayout({
                   {workspaceTitle}
                 </span>
               </div>
-              <span className="hidden lg:inline text-sm font-semibold text-zinc-700 truncate">
+              <span className="hidden lg:inline font-display text-lg font-semibold text-zinc-900 truncate">
                 {workspaceTitle}
               </span>
             </div>
@@ -166,9 +154,9 @@ export function WorkspaceSidebarLayout({
                   key={role}
                   type="button"
                   onClick={() => handleSwitchRole(role)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EEF4F0] border border-[#C7DBCF] text-xs font-semibold text-emerald-brand hover:bg-emerald-brand hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EEF4F0] border border-emerald-brand/40 text-xs sm:text-sm font-semibold text-emerald-brand hover:bg-emerald-brand hover:text-white transition-colors cursor-pointer"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">
                     Beralih ke {ROLE_LABELS[role]}
                   </span>
@@ -176,7 +164,7 @@ export function WorkspaceSidebarLayout({
                 </button>
               ))}
               {session && (
-                <span className="text-xs font-medium text-zinc-500 hidden md:inline">
+                <span className="text-sm font-semibold text-zinc-900 hidden md:inline">
                   {session.name}
                 </span>
               )}

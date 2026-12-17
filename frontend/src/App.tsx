@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RedigoProvider } from './context/RedigoContext';
@@ -7,11 +7,13 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { FindEventsPage } from './pages/FindEventsPage';
 import { GorManagementPage } from './pages/GorManagementPage';
 import { HostDashboardPage } from './pages/HostDashboardPage';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyActivitiesPage } from './pages/MyActivitiesPage';
 import { PlayerHomePage } from './pages/PlayerHomePage';
 import { PlayerRankingsPage } from './pages/PlayerRankingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RegisterPage } from './pages/RegisterPage';
 import { RegistrationPaymentPage } from './pages/RegistrationPaymentPage';
 import type { RoleName } from './types/redigo';
 
@@ -22,14 +24,29 @@ function ProtectedRoleRoute({
   role: RoleName;
   children: ReactNode;
 }) {
-  const { session } = useAuth();
+  const { session, wasLoggedOut } = useAuth();
   if (!session) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={wasLoggedOut ? '/' : '/login'} replace />;
   }
   if (!session.roles.includes(role)) {
     return <Navigate to={ROLE_ROUTES[session.active_role]} replace />;
   }
   return <>{children}</>;
+}
+
+function PublicLandingRoute() {
+  const { session, wasLoggedOut, clearLoggedOutFlag } = useAuth();
+
+  useEffect(() => {
+    if (wasLoggedOut) {
+      clearLoggedOutFlag();
+    }
+  }, [clearLoggedOutFlag, wasLoggedOut]);
+
+  if (session) {
+    return <Navigate to={ROLE_ROUTES[session.active_role]} replace />;
+  }
+  return <LandingPage />;
 }
 
 function PublicLoginRoute() {
@@ -40,14 +57,24 @@ function PublicLoginRoute() {
   return <LoginPage />;
 }
 
+function PublicRegisterRoute() {
+  const { session } = useAuth();
+  if (session) {
+    return <Navigate to={ROLE_ROUTES[session.active_role]} replace />;
+  }
+  return <RegisterPage />;
+}
+
 export function App() {
   return (
     <RedigoProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            {/* Frameless Login & Role Selection */}
-            <Route path="/" element={<PublicLoginRoute />} />
+            {/* Public Landing Page, Login & Register */}
+            <Route path="/" element={<PublicLandingRoute />} />
+            <Route path="/login" element={<PublicLoginRoute />} />
+            <Route path="/register" element={<PublicRegisterRoute />} />
 
             {/* Player Routes */}
             <Route

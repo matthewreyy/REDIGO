@@ -84,14 +84,15 @@ CREATE TABLE sparring_details (
 );
 
 CREATE TABLE tournament_details (
-    tournament_id  SERIAL PRIMARY KEY,
-    event_id       INT NOT NULL UNIQUE REFERENCES events(event_id),
-    category       VARCHAR(50) NOT NULL,
-    bracket_type   VARCHAR(30) NOT NULL
-                   CHECK (bracket_type IN (
-                       'single_elimination', 'round_robin', 'double_elimination'
-                   )),
-    prize_pool     NUMERIC(12,2) CHECK (prize_pool >= 0)
+    tournament_id     SERIAL PRIMARY KEY,
+    event_id          INT NOT NULL UNIQUE REFERENCES events(event_id),
+    category          VARCHAR(50) NOT NULL,
+    bracket_type      VARCHAR(30) NOT NULL
+                      CHECK (bracket_type IN (
+                          'single_elimination', 'round_robin', 'double_elimination'
+                      )),
+    registration_fee  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (registration_fee >= 0),
+    prize_pool        NUMERIC(12,2) CHECK (prize_pool >= 0)
 );
 
 CREATE TABLE registrations (
@@ -161,7 +162,37 @@ CREATE TRIGGER trg_slot_no_overlap
 BEFORE INSERT OR UPDATE ON court_schedules
 FOR EACH ROW EXECUTE FUNCTION fn_slot_no_overlap();
 
+-- Turnamen wajib dibayar penuh dan tidak boleh menggunakan metode Tunai
+CREATE OR REPLACE FUNCTION fn_validate_tournament_full_payment()
+RETURNS TRIGGER
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_event_type VARCHAR(20);
+    v_amount_due NUMERIC(12,2);
+BEGIN
+    SELECT e.event_type, cs.amount_due
+    INTO v_event_type, v_amount_due
+    FROM registrations r
+    JOIN events e       ON e.event_id = r.event_id
+    JOIN cost_splits cs ON cs.registration_id = r.registration_id
+    WHERE r.registration_id = NEW.registration_id;
 
+    IF v_event_type = 'tournament' THEN
+        IF NEW.payment_method = 'Tunai' THEN
+            RAISE EXCEPTION 'Pembayaran turnamen tidak mendukung metode Tunai (hanya QRIS atau Transfer Bank)';
+        END IF;
+
+        IF NEW.amount_paid <> v_amount_due THEN
+            RAISE EXCEPTION 'Pembayaran turnamen wajib dibayar penuh sebesar % (tidak dapat dicicil)', v_amount_due;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_validate_tournament_full_payment
+BEFORE INSERT OR UPDATE ON payments
+FOR EACH ROW EXECUTE FUNCTION fn_validate_tournament_full_payment();
 
 
 INSERT INTO users (name, email, password_hash, phone_number, created_at) VALUES
@@ -182,16 +213,43 @@ INSERT INTO gor (manager_id, gor_name, address, city, phone_contact) VALUES
  (4, 'GOR Platinum', 'Araya Mansion', 'Malang', '0341000001');
 
 INSERT INTO courts (gor_id, court_number, floor_type, hourly_price) VALUES
- (1, 'A1', 'Vinyl', 50000),
- (1, 'A2', 'Vinyl', 50000),
- (1, 'B1', 'Kayu',  45000);
+ (1, 'A1', 'Carpet', 60000),
+ (1, 'A2', 'Carpet', 60000),
+ (1, 'A3', 'Carpet', 60000),
+ (1, 'A4', 'Carpet', 60000),
+ (1, 'A5', 'Carpet', 60000),
+ (1, 'A6', 'Carpet', 60000),
+ (1, 'B1', 'Carpet', 60000),
+ (1, 'B2', 'Carpet', 60000),
+ (1, 'B3', 'Carpet', 60000),
+ (1, 'B4', 'Carpet', 60000),
+ (1, 'B5', 'Carpet', 60000),
+ (1, 'B6', 'Carpet', 60000),
+ (1, 'C1', 'Vinyl',  45000),
+ (1, 'C2', 'Vinyl',  45000),
+ (1, 'C3', 'Vinyl',  45000),
+ (1, 'C4', 'Vinyl',  45000),
+ (1, 'C5', 'Vinyl',  45000),
+ (1, 'C6', 'Vinyl',  45000);
 
 INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
                     max_participants, court_fee, shuttlecock_fee, other_fee, status, created_at) VALUES
  (2, 1, 'Sparring Sabtu Malam', 'sparring', 'Sparring ganda campuran level menengah',
   'Bawa raket sendiri, kok disediakan', 4, 100000, 40000, 0, 'completed', '2026-11-01 10:00:00'),
  (2, 1, 'Platinum Cup Pemula', 'tournament', 'Turnamen ganda putra untuk pemula',
-  'Hanya pemain level pemula', 16, 200000, 100000, 50000, 'open', '2026-11-10 11:00:00');
+  'Hanya pemain level pemula', 16, 0, 0, 0, 'open', '2026-11-10 11:00:00');
+
+INSERT INTO tournament_details (event_id, category, bracket_type, registration_fee, prize_pool) VALUES
+ (2, 'Ganda Putra Pemula', 'single_elimination', 25000, 1000000);
+
+INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
+                    max_participants, court_fee, shuttlecock_fee, other_fee, status, created_at) VALUES
+ (2, 1, 'Sparring Sabtu Malam', 'sparring', 'Sparring ganda campuran level menengah',
+  'Bawa raket sendiri, kok disediakan', 4, 100000, 40000, 0, 'completed', '2026-11-01 10:00:00'),
+ (2, 1, 'Platinum Cup Pemula', 'tournament', 'Turnamen ganda putra untuk pemula',
+  'Hanya pemain level pemula', 16, 0, 0, 0, 'open', '2026-11-10 11:00:00'),
+  (2, 1, 'Malang Mixed Open Series', 'tournament', 'Turnamen ganda campuran terbuka se-Malang',
+  'Format gugur tunggal, wajib hadir 30 menit sebelum jadwal', 12, 0, 0, 0, 'open', '2026-11-15 10:00:00');
 
 INSERT INTO court_schedules (court_id, event_id, date, start_time, end_time, status) VALUES
  (1, 1,    '2026-11-14', '19:00', '21:00', 'booked'),
@@ -199,13 +257,15 @@ INSERT INTO court_schedules (court_id, event_id, date, start_time, end_time, sta
  (1, 2,    '2026-12-12', '08:00', '09:00', 'booked'),
  (1, 2,    '2026-12-12', '09:00', '10:00', 'booked'),
  (1, 2,    '2026-12-12', '10:00', '11:00', 'booked'),
- (1, 2,    '2026-12-12', '11:00', '12:00', 'booked');
+ (1, 2,    '2026-12-12', '11:00', '12:00', 'booked'),
+ (2, 3,    '2026-12-26', '08:00', '12:00', 'booked');
 
 INSERT INTO sparring_details (event_id, match_format, target_skill_level, rally_point_system) VALUES
  (1, 'Ganda Campuran', 'Intermediate', 21);
 
-INSERT INTO tournament_details (event_id, category, bracket_type, prize_pool) VALUES
- (2, 'Ganda Putra Pemula', 'single_elimination', 1000000);
+INSERT INTO tournament_details (event_id, category, bracket_type, registration_fee, prize_pool) VALUES
+ (2, 'Ganda Putra Pemula', 'single_elimination', 300000, 1000000),
+ (3, 'Ganda Campuran Open', 'single_elimination', 350000, 1500000);
 
 INSERT INTO registrations (event_id, player_id, registration_date, registration_status) VALUES
  (1, 1, '2026-11-02 08:10:00', 'confirmed'),
@@ -297,21 +357,42 @@ FROM level_ratings lr
 JOIN users u ON u.user_id = lr.rated_user_id
 GROUP BY u.user_id, u.name;
 
--- Daftar kegiatan terbuka untuk pencarian (lokasi, waktu, level, sisa kuota, estimasi biaya)
+CREATE VIEW v_event_cost_recap AS
+SELECT e.event_id, e.title, e.event_type,
+       CASE
+           WHEN e.event_type = 'tournament' THEN COALESCE(td.registration_fee, 0) * e.max_participants
+           ELSE e.court_fee + e.shuttlecock_fee + e.other_fee
+       END AS total_cost,
+       COUNT(ps.registration_id) AS total_participants,
+       COALESCE(SUM(ps.amount_due), 0)     AS total_billed,
+       COALESCE(SUM(ps.total_verified), 0) AS total_collected,
+       COALESCE(SUM(ps.remaining_due), 0)  AS total_outstanding
+FROM events e
+LEFT JOIN tournament_details td ON td.event_id = e.event_id
+LEFT JOIN v_payment_status ps   ON ps.event_id = e.event_id
+GROUP BY e.event_id, e.title, e.event_type,
+         e.court_fee, e.shuttlecock_fee, e.other_fee,
+         e.max_participants, td.registration_fee;
+
 CREATE VIEW v_event_listing AS
 SELECT e.event_id, e.title, e.event_type, g.gor_name, g.city,
        MIN(cs.date) AS event_date, MIN(cs.start_time) AS start_time, MAX(cs.end_time) AS end_time,
        sd.target_skill_level, q.remaining_quota,
-       ROUND((e.court_fee + e.shuttlecock_fee + e.other_fee) / e.max_participants, 2) AS fee_per_player
+       CASE
+           WHEN e.event_type = 'tournament' THEN COALESCE(td.registration_fee, 0)
+           ELSE ROUND((e.court_fee + e.shuttlecock_fee + e.other_fee) / e.max_participants, 2)
+       END AS fee_per_player
 FROM events e
-JOIN gor g             ON g.gor_id = e.gor_id
-JOIN court_schedules cs ON cs.event_id = e.event_id
-JOIN v_event_quota q   ON q.event_id = e.event_id
+JOIN gor g                    ON g.gor_id = e.gor_id
+JOIN court_schedules cs       ON cs.event_id = e.event_id
+JOIN v_event_quota q          ON q.event_id = e.event_id
 LEFT JOIN sparring_details sd ON sd.event_id = e.event_id
+LEFT JOIN tournament_details td ON td.event_id = e.event_id
 WHERE e.status = 'open'
 GROUP BY e.event_id, e.title, e.event_type, g.gor_name, g.city,
          sd.target_skill_level, q.remaining_quota,
-         e.court_fee, e.shuttlecock_fee, e.other_fee, e.max_participants;
+         e.court_fee, e.shuttlecock_fee, e.other_fee, e.max_participants,
+         td.registration_fee;
 
 
 
@@ -322,15 +403,17 @@ CREATE OR REPLACE PROCEDURE sp_register_player(
 )
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_max    INT;
-    v_status VARCHAR(20);
-    v_total  NUMERIC(12,2);
-    v_count  INT;
-    v_reg_id INT;
+    v_max        INT;
+    v_status     VARCHAR(20);
+    v_event_type VARCHAR(20);
+    v_total      NUMERIC(12,2);
+    v_reg_fee    NUMERIC(12,2);
+    v_amount_due NUMERIC(12,2);
+    v_count      INT;
+    v_reg_id     INT;
 BEGIN
-    -- Kunci baris kegiatan agar dua pendaftaran bersamaan tidak merebut kuota terakhir
-    SELECT max_participants, status, court_fee + shuttlecock_fee + other_fee
-    INTO v_max, v_status, v_total
+    SELECT max_participants, status, event_type, court_fee + shuttlecock_fee + other_fee
+    INTO v_max, v_status, v_event_type, v_total
     FROM events
     WHERE event_id = p_event_id
     FOR UPDATE;
@@ -348,13 +431,21 @@ BEGIN
         RAISE EXCEPTION 'Kuota peserta sudah penuh';
     END IF;
 
-    -- Pendaftaran ganda ditolak otomatis oleh unique index uq_active_registration
+    IF v_event_type = 'tournament' THEN
+        SELECT COALESCE(registration_fee, 0) INTO v_reg_fee
+        FROM tournament_details
+        WHERE event_id = p_event_id;
+        v_amount_due := v_reg_fee;
+    ELSE
+        v_amount_due := ROUND(v_total / v_max, 2);
+    END IF;
+
     INSERT INTO registrations (event_id, player_id)
     VALUES (p_event_id, p_player_id)
     RETURNING registration_id INTO v_reg_id;
 
     INSERT INTO cost_splits (registration_id, amount_due)
-    VALUES (v_reg_id, ROUND(v_total / v_max, 2));
+    VALUES (v_reg_id, v_amount_due);
 
     IF v_count + 1 >= v_max THEN
         UPDATE events SET status = 'full' WHERE event_id = p_event_id;
@@ -420,22 +511,19 @@ BEGIN
     WHERE schedule_id = p_schedule_id;
 END $$;
 
--- TX-EVT-02 dan TX-SCH-02: buat kegiatan turnamen dan pesan slot pertama
--- (slot tambahan dapat dipesan melalui UPDATE court_schedules)
+-- TX-EVT-02 dan TX-SCH-02: buat kegiatan turnamen dengan biaya pendaftaran flat
 CREATE OR REPLACE PROCEDURE sp_create_tournament_event(
-    p_host_id     INT,
-    p_gor_id      INT,
-    p_schedule_id INT,
-    p_title       VARCHAR,
-    p_description TEXT,
-    p_rules       TEXT,
-    p_max         INT,
-    p_category    VARCHAR,
-    p_bracket     VARCHAR,
-    p_prize_pool  NUMERIC,
-    p_court_fee   NUMERIC,
-    p_shuttle     NUMERIC,
-    p_other       NUMERIC
+    p_host_id          INT,
+    p_gor_id           INT,
+    p_schedule_id      INT,
+    p_title            VARCHAR,
+    p_description      TEXT,
+    p_rules            TEXT,
+    p_max              INT,
+    p_category         VARCHAR,
+    p_bracket          VARCHAR,
+    p_registration_fee NUMERIC,
+    p_prize_pool       NUMERIC
 )
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -468,11 +556,11 @@ BEGIN
     INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
                         max_participants, court_fee, shuttlecock_fee, other_fee)
     VALUES (p_host_id, p_gor_id, p_title, 'tournament', p_description, p_rules,
-            p_max, p_court_fee, p_shuttle, p_other)
+            p_max, 0, 0, 0)
     RETURNING event_id INTO v_event_id;
 
-    INSERT INTO tournament_details (event_id, category, bracket_type, prize_pool)
-    VALUES (v_event_id, p_category, p_bracket, p_prize_pool);
+    INSERT INTO tournament_details (event_id, category, bracket_type, registration_fee, prize_pool)
+    VALUES (v_event_id, p_category, p_bracket, p_registration_fee, p_prize_pool);
 
     UPDATE court_schedules
     SET status = 'booked', event_id = v_event_id

@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { AlertCircle, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface LoginFormProps {
   email: string;
@@ -18,8 +19,6 @@ export function LoginForm({
   onPasswordChange,
   onSubmit,
 }: LoginFormProps) {
-  const [showRegisterNotice, setShowRegisterNotice] = useState(false);
-
   return (
     <div className="flex flex-col gap-6 sm:gap-7">
       <div className="flex flex-col gap-3">
@@ -94,20 +93,24 @@ export function LoginForm({
         <div className="pt-1 flex flex-col gap-2">
           <p className="text-xs text-ink/60">
             Belum punya akun REDIGO?{' '}
-            <button
-              type="button"
-              onClick={() => setShowRegisterNotice((prev) => !prev)}
-              className="font-semibold text-emerald-brand hover:underline cursor-pointer"
+            <Link
+              to="/register"
+              className="font-semibold text-emerald-brand hover:underline"
             >
               Daftar akun baru
-            </button>
+            </Link>
           </p>
-          {showRegisterNotice && (
-            <p className="text-xs text-ink/60 bg-surface/90 border border-ink/[0.06] rounded-2xl px-4 py-2.5">
-              Pendaftaran akun mandiri akan diaktifkan setelah integrasi backend.
-              Gunakan email akun yang sudah terdaftar untuk masuk.
-            </p>
-          )}
+          <p className="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Untuk demo: email user:{' '}
+            <span className="font-medium text-zinc-700">andi@mail.com</span>,
+            email user &amp; host:{' '}
+            <span className="font-medium text-zinc-700">budi@mail.com</span>,
+            email GOR manager:{' '}
+            <span className="font-medium text-zinc-700">dewi@mail.com</span>,
+            email admin:{' '}
+            <span className="font-medium text-zinc-700">admin@redigo.id</span>.
+            Password ketik bebas.
+          </p>
         </div>
       </form>
     </div>

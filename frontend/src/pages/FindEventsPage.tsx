@@ -287,7 +287,7 @@ export function FindEventsPage() {
                   >
                     <div>
                       <span className="text-[11px] text-zinc-500 block">
-                        Patungan
+                        {isTournament ? 'Biaya Pendaftaran' : 'Patungan'}
                       </span>
                       <span className="font-display text-lg font-bold text-zinc-900 tabular-nums">
                         {formatRupiah(ev.fee_per_player)}

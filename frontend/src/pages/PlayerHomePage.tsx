@@ -106,49 +106,91 @@ export function PlayerHomePage() {
 
   return (
     <PlayerTopNavLayout mobileTitle="Home">
-      {/* Subtle Mint Header Wash */}
-      <div className="w-full bg-gradient-to-b from-[#EDF4F0]/90 to-transparent border-b border-zinc-200/80">
-        <header className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 lg:py-9 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="font-display text-3xl lg:text-4xl font-bold text-zinc-900 tracking-tight">
-              Halo, {firstName}.
-            </h1>
-            <p className="text-sm lg:text-base text-zinc-500 max-w-xl">
-              Semua jadwal sparring, turnamen terbuka, dan status patungan kamu
-              di Malang ada di sini.
-            </p>
-          </div>
+      {/* ~3/4-Viewport Personal Welcome Hero (Consistent with Landing Page) */}
+      <section className="relative w-full min-h-[72svh] max-h-[720px] overflow-hidden flex flex-col items-center justify-start pt-20 sm:pt-28 lg:pt-32 pb-20">
+        {/* GOR Photo Backdrop */}
+        <img
+          src="/images/hero-gor.jpeg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-60 select-none"
+        />
+        {/* Light Gradient Overlay fading seamlessly into #F6F8F6 */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F6F8F6]/50 via-[#F6F8F6]/35 to-[#F6F8F6]"
+        />
+        {/* Soft Radial Readability Wash behind centered copy */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(246,248,246,0.78)_0%,rgba(246,248,246,0.38)_55%,transparent_100%)]"
+        />
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-500">
-            {myRating && (
-              <span className="tabular-nums">
-                Level:{' '}
-                <strong className="text-zinc-900 font-semibold">
-                  {myRating.suggested_level}
-                </strong>{' '}
-                ({myRating.avg_skill.toFixed(2)})
+        <header className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 2xl:px-16 flex flex-col items-center text-center">
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] xl:text-[4rem] 2xl:text-[4.5rem] font-bold tracking-tight text-[#111827] leading-[1.08]">
+            Halo, {firstName}.
+          </h1>
+          <p className="max-w-2xl xl:max-w-3xl text-base sm:text-lg xl:text-xl text-zinc-700 mt-4 leading-relaxed">
+            Siap main minggu ini? Pantau jadwal sparring, turnamen terbuka, dan
+            status pembayaranmu di Malang.
+          </p>
+
+          {/* 3 Centered Personal Metrics */}
+          <div className="w-full max-w-3xl xl:max-w-4xl mx-auto mt-10 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-300/60 border-t border-zinc-300/60 pt-7 xl:pt-8 gap-5 sm:gap-0">
+            <div className="sm:px-6 text-center">
+              <span className="text-xs xl:text-sm font-medium text-zinc-600 block">
+                Level Kamu
               </span>
-            )}
+              <p className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-[#111827] mt-1">
+                {myRating ? myRating.suggested_level : 'Pemain Baru'}
+              </p>
+              <span className="text-xs text-zinc-600 tabular-nums mt-0.5 block">
+                {myRating
+                  ? `Rating ${myRating.avg_skill.toFixed(2)}`
+                  : 'Belum ada rating'}
+              </span>
+            </div>
+
             <Link
               to="/player/activities"
-              className="inline-flex items-center gap-1.5 text-zinc-700 hover:text-emerald-brand font-medium transition-colors"
+              className="pt-4 sm:pt-0 sm:px-6 text-center group"
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  unpaidCount > 0 ? 'bg-rose-500' : 'bg-emerald-brand'
+              <span className="text-xs xl:text-sm font-medium text-zinc-600 block">
+                Tagihan Belum Lunas
+              </span>
+              <p
+                className={`font-display text-2xl sm:text-3xl xl:text-4xl font-bold tabular-nums mt-1 group-hover:underline ${
+                  unpaidCount > 0 ? 'text-rose-700' : 'text-emerald-brand'
                 }`}
-              />
-              <span>
+              >
+                {unpaidCount > 0 ? unpaidCount : 'Lunas'}
+              </p>
+              <span className="text-xs text-zinc-600 tabular-nums mt-0.5 block">
                 {unpaidCount > 0
-                  ? `${unpaidCount} tagihan belum lunas`
-                  : 'Semua tagihan lunas'}
+                  ? formatRupiah(totalUnpaid)
+                  : 'Semua pembayaran selesai'}
+              </span>
+            </Link>
+
+            <Link
+              to="/player/events"
+              className="pt-4 sm:pt-0 sm:px-6 text-center group"
+            >
+              <span className="text-xs xl:text-sm font-medium text-zinc-600 block">
+                Event Terbuka
+              </span>
+              <p className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-emerald-brand tabular-nums mt-1 group-hover:underline">
+                {openEvents.length}
+              </p>
+              <span className="text-xs text-zinc-600 mt-0.5 block">
+                siap diikuti
               </span>
             </Link>
           </div>
         </header>
-      </div>
+      </section>
 
-      <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-12">
+      <div className="w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 2xl:px-16 py-8 lg:py-12 flex flex-col gap-12">
         {/* Asymmetric 2-Column Editorial Overview */}
         <section
           aria-label="Ringkasan utama"
@@ -223,7 +265,9 @@ export function PlayerHomePage() {
               <div className="pt-6 border-t border-[#C7DBCF]/80 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 block">
-                    Patungan per Pemain
+                    {featuredEvent.event_type === 'tournament'
+                      ? 'Biaya Pendaftaran'
+                      : 'Patungan per Pemain'}
                   </span>
                   <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tabular-nums mt-0.5">
                     {formatRupiah(featuredEvent.fee_per_player)}

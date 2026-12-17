@@ -84,6 +84,7 @@ export interface RedigoEvent {
   court_fee: number;
   shuttlecock_fee: number;
   other_fee: number;
+  registration_fee?: number;
   status: EventStatus;
   created_at: string;
 }
@@ -264,6 +265,7 @@ export interface CreateEventPayload {
   target_skill_level?: SkillLevel;
   rally_point_system?: RallyPointSystem;
   // Tournament-specific
+  registration_fee?: number;
   category?: string;
   bracket_type?: BracketType;
   prize_pool?: number | null;

@@ -105,7 +105,7 @@ export function PlayerTopNavLayout({
             </div>
           </div>
 
-          {/* Center: Horizontal Underline Nav (flush bottom indicator) */}
+          {/* Center: Horizontal Nav with Underline directly below link text */}
           <nav
             aria-label="Player navigation"
             className="hidden md:flex items-center gap-5 lg:gap-8 h-full"
@@ -116,24 +116,14 @@ export function PlayerTopNavLayout({
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative h-full inline-flex items-center text-xs lg:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  `inline-flex items-center text-xs lg:text-sm font-semibold transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'text-primary'
+                      ? 'text-[#007A3D] underline underline-offset-[6px] decoration-2 decoration-[#007A3D]'
                       : 'text-text-secondary hover:text-deep-navy'
                   }`
                 }
               >
-                {({ isActive }) => (
-                  <>
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-[-1px] h-[2.5px] rounded-t-full bg-primary-green"
-                      />
-                    )}
-                  </>
-                )}
+                {item.label}
               </NavLink>
             ))}
           </nav>
