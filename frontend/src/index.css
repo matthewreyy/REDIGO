@@ -8,22 +8,37 @@
   /* Core Brand & Neutral Palette */
   --color-ink: #0F172A;
   --color-deep-navy: #142B35;
+  --color-deep-emerald: #0F241D;
   --color-volt: #C8FA00;
+  --color-volt-brand: #C6F300;
   --color-electric-lime: #C6F36B;
+  --color-on-electric-lime: #142B35;
   --color-neon-yellow: #E9FF65;
+  --color-on-neon-yellow: #142B35;
   --color-mint: #00D4AA;
-  --color-primary: #006D3F;
+  --color-primary: #007A3D;
+  --color-emerald-brand: #007A3D;
+  --color-on-primary: #FFFFFF;
   --color-primary-green: #16A765;
+  --color-on-primary-green: #061E28;
   --color-primary-container: #D9F5E5;
   --color-on-primary-container: #00210F;
   --color-supporting-accent: #55C7E8;
+  --color-sky-soft: #E0F2FE;
+  --color-sky-ink: #0369A1;
+  --color-amber-soft: #FEF3C7;
+  --color-amber-ink: #B45309;
+  --color-coral-brand: #F43F5E;
+  --color-coral-soft: #FFF1F2;
 
   /* Surfaces & Borders */
+  --color-page: #F6F8F7;
   --color-canvas: #F7F9FC;
   --color-background: #F4F8F3;
   --color-surface: #FFFFFF;
   --color-surface-low: #EDF4EB;
   --color-surface-mid: #E3EFE0;
+  --color-surface-high: #D5E4D1;
   --color-text-secondary: #4B626D;
   --color-outline: #7D94A0;
   --color-outline-variant: #D5E4D1;

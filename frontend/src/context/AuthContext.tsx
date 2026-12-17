@@ -6,10 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { findUserByEmail, getUserRoles, ROLE_LABELS } from '../data/mock';
+import { ROLE_LABELS } from '../data/mock';
 import type { AuthSession, RoleName } from '../types/redigo';
+import { useRedigo } from './RedigoContext';
 
 const SESSION_STORAGE_KEY = 'redigo_mock_session';
+
+const ROLE_PRIORITY: RoleName[] = ['admin', 'gor_manager', 'host', 'player'];
 
 interface LoginResult {
   ok: boolean;
@@ -19,8 +22,13 @@ interface LoginResult {
 
 interface AuthContextValue {
   session: AuthSession | null;
+  loginByEmail: (email: string, password: string) => LoginResult;
   loginWithRole: (email: string, role: RoleName) => LoginResult;
   switchActiveRole: (role: RoleName) => boolean;
+  switchDemoUser: (
+    userId: number,
+    preferredRole?: RoleName,
+  ) => AuthSession | null;
   logout: () => void;
 }
 
@@ -45,7 +53,15 @@ function loadStoredSession(): AuthSession | null {
   }
 }
 
+function resolveDefaultRole(roles: RoleName[]): RoleName {
+  for (const candidate of ROLE_PRIORITY) {
+    if (roles.includes(candidate)) return candidate;
+  }
+  return roles[0] ?? 'player';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { users, roles: allRoles, userRoles } = useRedigo();
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession(),
   );
@@ -58,19 +74,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [session]);
 
-  const loginWithRole = useCallback(
-    (email: string, role: RoleName): LoginResult => {
-      const user = findUserByEmail(email);
+  const getRolesForUser = useCallback(
+    (userId: number): RoleName[] => {
+      const roleIds = userRoles
+        .filter((ur) => ur.user_id === userId)
+        .map((ur) => ur.role_id);
+      return allRoles
+        .filter((r) => roleIds.includes(r.role_id))
+        .map((r) => r.role_name);
+    },
+    [allRoles, userRoles],
+  );
+
+  const loginByEmail = useCallback(
+    (email: string, password: string): LoginResult => {
+      const normalized = email.trim().toLowerCase();
+      if (!normalized) {
+        return { ok: false, error: 'Masukkan alamat email terlebih dahulu.' };
+      }
+
+      // TODO: Verifikasi hash password menggunakan bcrypt pada backend API
+      if (!password.trim()) {
+        return { ok: false, error: 'Masukkan password terlebih dahulu.' };
+      }
+
+      const user = users.find((u) => u.email.toLowerCase() === normalized);
       if (!user) {
         return {
           ok: false,
-          error: `Akun dengan email "${email.trim()}" tidak ditemukan di data REDIGO.`,
+          error:
+            'Email tidak ditemukan. Periksa kembali alamat email yang terdaftar.',
         };
       }
 
-      const roles = getUserRoles(user.user_id);
-      if (!roles.includes(role)) {
-        const ownedLabels = roles.map((r) => ROLE_LABELS[r]).join(', ');
+      const ownedRoles = getRolesForUser(user.user_id);
+      if (ownedRoles.length === 0) {
+        return {
+          ok: false,
+          error: 'Akun ini belum memiliki peran aktif di sistem.',
+        };
+      }
+
+      const activeRole = resolveDefaultRole(ownedRoles);
+      const nextSession: AuthSession = {
+        user_id: user.user_id,
+        name: user.name,
+        email: user.email,
+        active_role: activeRole,
+        roles: ownedRoles,
+      };
+      setSession(nextSession);
+      return { ok: true, session: nextSession };
+    },
+    [getRolesForUser, users],
+  );
+
+  const loginWithRole = useCallback(
+    (email: string, role: RoleName): LoginResult => {
+      const normalized = email.trim().toLowerCase();
+      const user = users.find((u) => u.email.toLowerCase() === normalized);
+      if (!user) {
+        return {
+          ok: false,
+          error: `Akun dengan email "${email.trim()}" tidak ditemukan.`,
+        };
+      }
+
+      const ownedRoles = getRolesForUser(user.user_id);
+      if (!ownedRoles.includes(role)) {
+        const ownedLabels = ownedRoles.map((r) => ROLE_LABELS[r]).join(', ');
         return {
           ok: false,
           error: `${user.name} tidak memiliki role ${ROLE_LABELS[role]}. Role terdaftar: ${ownedLabels}.`,
@@ -82,12 +154,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name: user.name,
         email: user.email,
         active_role: role,
-        roles,
+        roles: ownedRoles,
       };
       setSession(nextSession);
       return { ok: true, session: nextSession };
     },
-    [],
+    [getRolesForUser, users],
   );
 
   const switchActiveRole = useCallback(
@@ -99,13 +171,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [session],
   );
 
+  const switchDemoUser = useCallback(
+    (userId: number, preferredRole?: RoleName): AuthSession | null => {
+      const user = users.find((u) => u.user_id === userId);
+      if (!user) return null;
+      const ownedRoles = getRolesForUser(user.user_id);
+      if (ownedRoles.length === 0) return null;
+      const activeRole =
+        preferredRole && ownedRoles.includes(preferredRole)
+          ? preferredRole
+          : resolveDefaultRole(ownedRoles);
+
+      const nextSession: AuthSession = {
+        user_id: user.user_id,
+        name: user.name,
+        email: user.email,
+        active_role: activeRole,
+        roles: ownedRoles,
+      };
+      setSession(nextSession);
+      return nextSession;
+    },
+    [getRolesForUser, users],
+  );
+
   const logout = useCallback(() => {
     setSession(null);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ session, loginWithRole, switchActiveRole, logout }}
+      value={{
+        session,
+        loginByEmail,
+        loginWithRole,
+        switchActiveRole,
+        switchDemoUser,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

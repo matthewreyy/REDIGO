@@ -162,6 +162,7 @@ export interface EventQuotaView {
 export interface PaymentStatusView {
   registration_id: number;
   event_id: number;
+  player_id: number;
   title: string;
   player_name: string;
   amount_due: number;
@@ -171,6 +172,30 @@ export interface PaymentStatusView {
   payment_state: PaymentState;
 }
 
+export interface EventCostRecapView {
+  event_id: number;
+  title: string;
+  total_cost: number;
+  total_participants: number;
+  total_billed: number;
+  total_collected: number;
+  total_outstanding: number;
+}
+
+export interface EventListingView {
+  event_id: number;
+  title: string;
+  event_type: EventType;
+  gor_name: string;
+  city: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  target_skill_level: SkillLevel | null;
+  remaining_quota: number;
+  fee_per_player: number;
+}
+
 export interface PlayerRatingSummaryView {
   user_id: number;
   name: string;
@@ -178,6 +203,37 @@ export interface PlayerRatingSummaryView {
   avg_skill: number;
   avg_sportsmanship: number;
   suggested_level: SuggestedLevel;
+}
+
+export interface ActionResult<T = void> {
+  ok: boolean;
+  error?: string;
+  data?: T;
+}
+
+export interface CreateEventPayload {
+  host_id: number;
+  gor_id: number;
+  court_id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  title: string;
+  event_type: EventType;
+  description: string;
+  rules?: string;
+  max_participants: number;
+  court_fee: number;
+  shuttlecock_fee: number;
+  other_fee: number;
+  // Sparring-specific
+  match_format?: MatchFormat;
+  target_skill_level?: SkillLevel;
+  rally_point_system?: RallyPointSystem;
+  // Tournament-specific
+  category?: string;
+  bracket_type?: BracketType;
+  prize_pool?: number | null;
 }
 
 // --- Frontend Auth Session ---

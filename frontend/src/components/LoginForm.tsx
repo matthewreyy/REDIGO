@@ -1,35 +1,28 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight } from 'lucide-react';
-import type { RoleName } from '../types/redigo';
-import { RoleSelector } from './RoleSelector';
 
 interface LoginFormProps {
   email: string;
   password: string;
-  selectedRole: RoleName;
   errorMessage: string | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
-  onSelectRole: (role: RoleName) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
 export function LoginForm({
   email,
   password,
-  selectedRole,
   errorMessage,
   onEmailChange,
   onPasswordChange,
-  onSelectRole,
   onSubmit,
 }: LoginFormProps) {
+  const [showRegisterNotice, setShowRegisterNotice] = useState(false);
+
   return (
     <div className="flex flex-col gap-6 sm:gap-7">
       <div className="flex flex-col gap-3">
-        <span className="self-start px-3.5 py-1 rounded-full bg-mint/15 text-ink text-xs font-bold uppercase tracking-wider">
-          Instant Role Routing
-        </span>
         <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[1.08]">
           Play. Host.
           <br />
@@ -56,7 +49,7 @@ export function LoginForm({
             autoComplete="email"
             value={email}
             onChange={(e) => onEmailChange(e.target.value)}
-            placeholder="andi@mail.com"
+            placeholder="nama@mail.com"
             className="w-full px-5 py-3.5 rounded-full bg-surface shadow-pill border border-transparent focus:border-volt focus:outline-none focus:ring-2 focus:ring-volt text-sm font-medium text-ink placeholder:text-ink/35 transition-shadow"
           />
         </div>
@@ -75,15 +68,10 @@ export function LoginForm({
             autoComplete="current-password"
             value={password}
             onChange={(e) => onPasswordChange(e.target.value)}
-            placeholder="••••••••••••"
+            placeholder="Masukkan password"
             className="w-full px-5 py-3.5 rounded-full bg-surface shadow-pill border border-transparent focus:border-volt focus:outline-none focus:ring-2 focus:ring-volt text-sm font-medium text-ink placeholder:text-ink/35 transition-shadow"
           />
         </div>
-
-        <RoleSelector
-          selectedRole={selectedRole}
-          onSelectRole={onSelectRole}
-        />
 
         {errorMessage && (
           <div
@@ -99,9 +87,28 @@ export function LoginForm({
           type="submit"
           className="mt-1 w-full inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full bg-volt text-ink font-display font-bold text-sm sm:text-base shadow-volt-cta hover:brightness-95 active:scale-[0.99] transition-all cursor-pointer"
         >
-          <span>Sign In &amp; Enter Workspace</span>
+          <span>Masuk</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>
+
+        <div className="pt-1 flex flex-col gap-2">
+          <p className="text-xs text-ink/60">
+            Belum punya akun REDIGO?{' '}
+            <button
+              type="button"
+              onClick={() => setShowRegisterNotice((prev) => !prev)}
+              className="font-semibold text-emerald-brand hover:underline cursor-pointer"
+            >
+              Daftar akun baru
+            </button>
+          </p>
+          {showRegisterNotice && (
+            <p className="text-xs text-ink/60 bg-surface/90 border border-ink/[0.06] rounded-2xl px-4 py-2.5">
+              Pendaftaran akun mandiri akan diaktifkan setelah integrasi backend.
+              Gunakan email akun yang sudah terdaftar untuk masuk.
+            </p>
+          )}
+        </div>
       </form>
     </div>
   );
