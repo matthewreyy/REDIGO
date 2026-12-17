@@ -1,0 +1,872 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REDIGO — Ultra-Frameless Connected Prototype (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-green': '#16A765',
+        'on-primary-green': '#061E28',
+        'electric-lime': '#C6F36B',
+        'on-electric-lime': '#142B35',
+        'neon-yellow': '#E9FF65',
+        'on-neon-yellow': '#142B35',
+        'supporting-accent': '#55C7E8',
+        'on-supporting-accent': '#061E28',
+        'primary': '#006D3F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D9F5E5',
+        'on-primary-container': '#00210F',
+        'deep-navy': '#142B35',
+        'on-deep-navy': '#FFFFFF',
+        'background': '#F4F8F3',
+        'on-background': '#142B35',
+        'surface': '#FFFFFF',
+        'on-surface': '#142B35',
+        'surface-container-low': '#EDF4EB',
+        'surface-container': '#E3EFE0',
+        'surface-container-high': '#D5E4D1',
+        'on-surface-variant': '#4B626D',
+        'outline': '#7D94A0',
+        'outline-variant': '#D5E4D1',
+        'success': '#006D3F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D9F5E5',
+        'on-success-container': '#00210F',
+        'warning': '#7A5200',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF3DF',
+        'on-warning-container': '#3B2600',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '56px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    body { background-color: #F7F9FC; color: #0F172A; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-outfit { font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif; }
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-[#F7F9FC] text-[#0F172A] antialiased selection:bg-[#C8FA00] selection:text-[#0F172A]">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-7 right-7 z-50 bg-[#0F172A] text-white px-5 py-3.5 rounded-full shadow-[0_16px_40px_-8px_rgba(15,23,42,0.35)] flex items-center gap-3 transition-all">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#C8FA00]"></span>
+    <span id="toast-msg" class="text-sm font-semibold">Updated</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: CONNECTED FRAMELESS LOGIN PAGE (DEFAULT LANDING)            -->
+  <!-- ===================================================================== -->
+  <section id="screen-login" class="app-screen min-h-[1024px] relative overflow-hidden flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Ambient Motion Backdrop -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrC1QpLOAswilCC7G-Wom5Equ3zmJmZcv9ZT8fdD5n2ejBBo6kKCm-vYYp4f2W5jr0WG9PTJCu6IbPnM-S_BrSKBaZFkXN3CdWTvlIZH46KJagtAriWDwEB285JW8EEWNza36zBJf7Z-9Qvr5SfPgZlT6bJBPlQKhoAMOYOPfk2-YovU2BVuoKgix6e3NWclPhkUgFoWRfDONXcE4GYhTgrcXryfjmOw8vJKTt3bd2bokIb-8YzE03P4DHGToYDP8JM" alt class="absolute right-0 top-0 w-[58%] h-full object-cover opacity-20 mix-blend-multiply">
+      <div class="absolute inset-0 bg-gradient-to-r from-[#F7F9FC] via-[#F7F9FC]/95 to-[#F7F9FC]/50"></div>
+      <div class="absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full bg-[#C8FA00]/20 blur-3xl"></div>
+      <div class="absolute bottom-0 right-16 w-[420px] h-[420px] rounded-full bg-[#00D4AA]/15 blur-3xl"></div>
+    </div>
+
+    <!-- Top Brand Mark -->
+    <header class="relative z-10 max-w-[1280px] w-full mx-auto px-10 pt-8 flex items-center justify-between">
+      <div class="inline-flex items-center gap-3">
+        <span class="w-10 h-10 rounded-full bg-[#0F172A] flex items-center justify-center text-[#C8FA00]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3L8 13H16L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+            <path d="M9 13L10 18H14L15 13" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+            <circle cx="12" cy="19.5" r="2" fill="currentColor"></circle>
+          </svg>
+        </span>
+        <span class="font-outfit text-2xl font-extrabold tracking-tight text-[#0F172A]">REDIGO</span>
+      </div>
+      <span class="px-4 py-1.5 rounded-full bg-white/80 backdrop-blur-md text-xs font-semibold tracking-wide text-[#0F172A]/70 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.08)]">Malang Badminton Network • Playtomic-Fluid UI</span>
+    </header>
+
+    <!-- Main Login Canvas -->
+    <div class="relative z-10 max-w-[1280px] w-full mx-auto px-10 py-10 grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+      <div class="lg:col-span-6 flex flex-col gap-7">
+        <div class="flex flex-col gap-3">
+          <span class="self-start px-3.5 py-1 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold uppercase tracking-wider">Instant Role Routing</span>
+          <h1 class="font-outfit text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
+            Play. Host.<br>Manage Courts.
+          </h1>
+          <p class="text-base text-[#0F172A]/65 max-w-md">
+            Zero-friction badminton matchmaking, transparent split-bill payments, and conflict-free court scheduling in Malang.
+          </p>
+        </div>
+
+        <!-- Borderless Login Form -->
+        <form onsubmit="event.preventDefault(); signInSelectedRole();" class="flex flex-col gap-5 max-w-md">
+          <div class="flex flex-col gap-1.5">
+            <label for="login-email" class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/50">Email</label>
+            <input id="login-email" type="email" value="andi.pratama@redigo.id" class="w-full px-5 py-3.5 rounded-full bg-white shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)] border-0 focus:ring-2 focus:ring-[#C8FA00] text-sm font-medium text-[#0F172A]">
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="login-pass" class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/50">Password</label>
+            <input id="login-pass" type="password" value="••••••••••••" class="w-full px-5 py-3.5 rounded-full bg-white shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)] border-0 focus:ring-2 focus:ring-[#C8FA00] text-sm font-medium text-[#0F172A]">
+          </div>
+
+          <!-- Interactive Role Selector Pill -->
+          <div class="flex flex-col gap-2 pt-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/50">Login as</span>
+            <div class="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)]">
+              <button type="button" data-login-role="player" onclick="selectLoginRole(&#39;player&#39;)" class="login-role-pill px-4 py-2 rounded-full text-xs font-bold bg-[#0F172A] text-[#C8FA00] transition-all">Player</button>
+              <button type="button" data-login-role="host" onclick="selectLoginRole(&#39;host&#39;)" class="login-role-pill px-4 py-2 rounded-full text-xs font-bold text-[#0F172A]/65 hover:text-[#0F172A] transition-all">Host</button>
+              <button type="button" data-login-role="gor" onclick="selectLoginRole(&#39;gor&#39;)" class="login-role-pill px-4 py-2 rounded-full text-xs font-bold text-[#0F172A]/65 hover:text-[#0F172A] transition-all">GOR Manager</button>
+              <button type="button" data-login-role="admin" onclick="selectLoginRole(&#39;admin&#39;)" class="login-role-pill px-4 py-2 rounded-full text-xs font-bold text-[#0F172A]/65 hover:text-[#0F172A] transition-all">Admin</button>
+            </div>
+          </div>
+
+          <button type="submit" class="mt-1 inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-base shadow-[0_14px_34px_-8px_rgba(200,250,0,0.65)] hover:brightness-95 active:scale-[0.99] transition-all">
+            <span>Sign In &amp; Enter Workspace</span>
+            <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Right Column: 4 One-Tap Demo Account Pills -->
+      <div class="lg:col-span-6 flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/50">One-Tap Demo Accounts</span>
+          <span class="text-xs font-semibold text-[#00D4AA]">Instant Workspace Jump</span>
+        </div>
+
+        <div class="flex flex-col gap-3.5">
+          <button type="button" onclick="quickLogin(&#39;player&#39;,&#39;Andi Pratama&#39;,false)" class="group w-full text-left px-6 py-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_10px_32px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_40px_-10px_rgba(200,250,0,0.45)] flex items-center justify-between gap-4 transition-all">
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi Pratama" class="w-12 h-12 rounded-full object-cover">
+              <div>
+                <p class="font-outfit font-bold text-base text-[#0F172A]">Andi Pratama — Player (Level 3.50)</p>
+                <p class="text-xs text-[#0F172A]/60">Click → Player Main Page • Sparring &amp; Split-Bill</p>
+              </div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold group-hover:bg-[#C8FA00] transition-colors">Enter →</span>
+          </button>
+
+          <button type="button" onclick="quickLogin(&#39;host&#39;,&#39;Budi Santoso&#39;,true)" class="group w-full text-left px-6 py-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_10px_32px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_40px_-10px_rgba(200,250,0,0.45)] flex items-center justify-between gap-4 transition-all">
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBFS5JgodIWbP0UnstBxKdjD2LWSjR2FzUhm83VcXPCeRipUkK9E5OU88CtwJLtmEj0Rizhti23Q2Ky6W8kaj5eTUGyUnPJ0PEg7043E08avWv6-lGe_TRyzpDEPOJ4fW6UuPeYZZD1CG8MGHZIP-c4A6SHEBXs0WVxasT9CI5vzkre3R6JnThC35IWHPvISAS8T0fvsZ25itsUdGMsFeqPoXm5Nk19iy36t3QoRKIcctfrgYgygMF6qA" alt="Budi Santoso" class="w-12 h-12 rounded-full object-cover">
+              <div>
+                <p class="font-outfit font-bold text-base text-[#0F172A]">Budi Santoso — Host &amp; Player (Multi-Role)</p>
+                <p class="text-xs text-[#0F172A]/60">Click → Host Main Page • Switchable to Player</p>
+              </div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full bg-[#C8FA00]/50 text-[#0F172A] text-xs font-bold group-hover:bg-[#C8FA00] transition-colors">Enter →</span>
+          </button>
+
+          <button type="button" onclick="quickLogin(&#39;gor&#39;,&#39;Dewi Anggraini&#39;,false)" class="group w-full text-left px-6 py-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_10px_32px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_40px_-10px_rgba(0,212,170,0.35)] flex items-center justify-between gap-4 transition-all">
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Dewi Anggraini" class="w-12 h-12 rounded-full object-cover">
+              <div>
+                <p class="font-outfit font-bold text-base text-[#0F172A]">Dewi Anggraini — GOR Manager (GOR Platinum)</p>
+                <p class="text-xs text-[#0F172A]/60">Click → GOR Manager Main Page • Court Slots</p>
+              </div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold group-hover:bg-[#00D4AA] transition-colors">Enter →</span>
+          </button>
+
+          <button type="button" onclick="quickLogin(&#39;admin&#39;,&#39;Admin Redigo&#39;,false)" class="group w-full text-left px-6 py-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_10px_32px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_40px_-10px_rgba(15,23,42,0.18)] flex items-center justify-between gap-4 transition-all">
+            <div class="flex items-center gap-4">
+              <span class="w-12 h-12 rounded-full bg-[#0F172A] text-[#C8FA00] flex items-center justify-center font-outfit font-bold text-sm">ADM</span>
+              <div>
+                <p class="font-outfit font-bold text-base text-[#0F172A]">Admin Redigo — System Admin</p>
+                <p class="text-xs text-[#0F172A]/60">Click → Admin Main Page • Roles &amp; Moderation</p>
+              </div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full bg-[#0F172A]/10 text-[#0F172A] text-xs font-bold group-hover:bg-[#0F172A] group-hover:text-white transition-colors">Enter →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="relative z-10 max-w-[1280px] w-full mx-auto px-10 pb-6 flex items-center justify-between text-xs text-[#0F172A]/50">
+      <span>REDIGO • Malang, Indonesia</span>
+      <span>GOR Platinum • Courts A1, A2, B1</span>
+    </footer>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 2: PLAYER MAIN PAGE                                            -->
+  <!-- ===================================================================== -->
+  <section id="screen-player" class="app-screen hidden min-h-[1024px] pb-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Floating Top Pill Bar -->
+    <div class="sticky top-4 z-30 max-w-[1280px] mx-auto px-8">
+      <header class="px-6 py-3 rounded-full bg-white/85 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.10)] flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-full bg-[#0F172A] text-[#C8FA00] flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">sports_tennis</span>
+          </span>
+          <span class="font-outfit font-extrabold text-lg text-[#0F172A]">REDIGO</span>
+          <span class="px-3 py-1 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold">Player View</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button id="player-multi-toggle" type="button" onclick="switchMultiRole(&#39;host&#39;)" class="hidden px-4 py-2 rounded-full bg-[#C8FA00] text-[#0F172A] text-xs font-bold hover:brightness-95 transition-all">
+            Switch View: Player ⇄ Host
+          </button>
+          <div class="flex items-center gap-2.5 pl-2">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Player" class="w-8 h-8 rounded-full object-cover">
+            <span id="player-name-badge" class="text-sm font-semibold text-[#0F172A]">Andi Pratama</span>
+          </div>
+          <button type="button" onclick="logout()" class="px-4 py-2 rounded-full bg-[#0F172A]/5 hover:bg-[#FF6B6B]/15 text-xs font-bold text-[#0F172A] transition-colors">Log Out</button>
+        </div>
+      </header>
+    </div>
+
+    <main class="max-w-[1280px] mx-auto px-10 pt-10 flex flex-col gap-14">
+      <!-- Discovery Header & Floating Filter Pills -->
+      <div class="flex flex-col gap-6">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-[#00D4AA] mb-1">Open Matchmaking Stream</p>
+            <h1 class="font-outfit text-4xl font-extrabold text-[#0F172A]">Find Your Next Match in Malang</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-4 py-2 rounded-full bg-white shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)] text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-[#00D4AA]">location_on</span> Malang
+            </span>
+            <button type="button" onclick="filterEvents(&#39;All&#39;)" data-f="All" class="ev-filter px-4 py-2 rounded-full bg-[#0F172A] text-[#C8FA00] text-xs font-bold">All</button>
+            <button type="button" onclick="filterEvents(&#39;Sparring&#39;)" data-f="Sparring" class="ev-filter px-4 py-2 rounded-full bg-white text-[#0F172A]/70 text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]">Sparring</button>
+            <button type="button" onclick="filterEvents(&#39;Tournament&#39;)" data-f="Tournament" class="ev-filter px-4 py-2 rounded-full bg-white text-[#0F172A]/70 text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]">Tournament</button>
+            <span class="px-4 py-2 rounded-full bg-white/70 text-xs font-semibold text-[#0F172A]/60">Beginner • Intermediate • Advanced</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unboxed Open Tournament Showcase -->
+      <article id="card-tournament" class="ev-item py-10 px-10 rounded-[32px] bg-white shadow-[0_20px_50px_-18px_rgba(15,23,42,0.08)] grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 flex flex-col gap-5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-3.5 py-1 rounded-full bg-[#C8FA00] text-[#0F172A] text-xs font-extrabold uppercase">Open Tournament</span>
+            <span class="px-3.5 py-1 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold">16 Spots Open</span>
+            <span class="text-xs font-semibold text-[#0F172A]/55">Single Elimination • Prize Pool Rp 1.000.000</span>
+          </div>
+          <div>
+            <h2 class="font-outfit text-3xl font-extrabold text-[#0F172A]">Platinum Cup Pemula</h2>
+            <p class="text-sm text-[#0F172A]/65 mt-1">GOR Platinum, Malang • 12 Dec 2026 (08:00–12:00) • Ganda Putra Pemula</p>
+          </div>
+
+          <!-- Circular Avatar Roster with Dotted + Join Circles -->
+          <div class="flex items-center gap-3 pt-1">
+            <div class="flex items-center -space-x-2">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi" class="w-10 h-10 rounded-full object-cover ring-2 ring-white">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Citra" class="w-10 h-10 rounded-full object-cover ring-2 ring-white">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4" alt="Eko" class="w-10 h-10 rounded-full object-cover ring-2 ring-white">
+            </div>
+            <button type="button" onclick="openPayDrawer()" class="w-10 h-10 rounded-full border-2 border-dashed border-[#00D4AA] text-[#0F172A] text-xs font-bold flex items-center justify-center hover:bg-[#00D4AA]/15">+</button>
+            <button type="button" onclick="openPayDrawer()" class="w-10 h-10 rounded-full border-2 border-dashed border-[#00D4AA] text-[#0F172A] text-xs font-bold flex items-center justify-center hover:bg-[#00D4AA]/15">+</button>
+            <span class="text-xs font-semibold text-[#0F172A]/60 ml-1">+ Join open pair</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col lg:items-end justify-between gap-6">
+          <div class="lg:text-right">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/45">Transparent Split-Bill</span>
+            <p class="font-outfit text-4xl font-extrabold text-[#0F172A] mt-1 tabular-nums">Rp 21.875 <span class="text-base font-medium text-[#0F172A]/55">/ player</span></p>
+          </div>
+          <button type="button" onclick="openPayDrawer()" class="px-8 py-4 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-base shadow-[0_14px_34px_-8px_rgba(200,250,0,0.65)] hover:brightness-95 transition-all">
+            Reserve Spot
+          </button>
+        </div>
+      </article>
+
+      <!-- Unboxed Completed Sparring Showcase -->
+      <article id="card-sparring" class="ev-item py-8 px-10 rounded-[32px] bg-white/75 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3.5 py-1 rounded-full bg-[#0F172A] text-white text-xs font-bold">Completed</span>
+            <span class="text-xs font-semibold text-[#0F172A]/60">Sparring • Ganda Campuran • Intermediate • 21 Rally Point</span>
+          </div>
+          <h2 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Sparring Sabtu Malam</h2>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center -space-x-2">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi" class="w-9 h-9 rounded-full object-cover ring-2 ring-[#F7F9FC]">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Citra" class="w-9 h-9 rounded-full object-cover ring-2 ring-[#F7F9FC]">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4" alt="Eko" class="w-9 h-9 rounded-full object-cover ring-2 ring-[#F7F9FC]">
+            </div>
+            <span class="text-xs text-[#0F172A]/65">Played with Andi, Citra, Eko at GOR Platinum</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="openRateDrawer()" class="self-start lg:self-center px-7 py-3.5 rounded-full bg-[#0F172A] text-white font-outfit font-bold text-sm hover:bg-[#0F172A]/90 transition-all">
+          Rate Players ★
+        </button>
+      </article>
+    </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 3: HOST MAIN PAGE                                              -->
+  <!-- ===================================================================== -->
+  <section id="screen-host" class="app-screen hidden min-h-[1024px] pb-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="sticky top-4 z-30 max-w-[1280px] mx-auto px-8">
+      <header class="px-6 py-3 rounded-full bg-white/85 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.10)] flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-full bg-[#0F172A] text-[#C8FA00] flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">campaign</span>
+          </span>
+          <span class="font-outfit font-extrabold text-lg text-[#0F172A]">REDIGO</span>
+          <span class="px-3 py-1 rounded-full bg-[#C8FA00] text-[#0F172A] text-xs font-bold">Workspace: Event Host</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="switchMultiRole(&#39;player&#39;)" class="px-4 py-2 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold hover:bg-[#00D4AA]/30 transition-all">
+            Switch to Player View
+          </button>
+          <span class="text-sm font-semibold text-[#0F172A]">Budi Santoso</span>
+          <button type="button" onclick="logout()" class="px-4 py-2 rounded-full bg-[#0F172A]/5 hover:bg-[#FF6B6B]/15 text-xs font-bold text-[#0F172A] transition-colors">Log Out</button>
+        </div>
+      </header>
+    </div>
+
+    <main class="max-w-[1280px] mx-auto px-10 pt-10 flex flex-col gap-12">
+      <!-- Hero Action -->
+      <div class="flex flex-wrap items-center justify-between gap-6">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-[#00D4AA] mb-1">Host Control Center</p>
+          <h1 class="font-outfit text-4xl font-extrabold text-[#0F172A]">Sparring Sabtu Malam</h1>
+        </div>
+        <button type="button" onclick="openBuilderDrawer()" class="px-7 py-4 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-base shadow-[0_14px_34px_-8px_rgba(200,250,0,0.65)] hover:brightness-95 transition-all">
+          + Create New Event
+        </button>
+      </div>
+
+      <!-- Frameless Financial Recap Strip -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 py-8 px-10 rounded-[32px] bg-white shadow-[0_20px_50px_-18px_rgba(15,23,42,0.08)]">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[#0F172A]/45">Total Cost</span>
+          <p class="font-outfit text-4xl font-extrabold text-[#0F172A] mt-1 tabular-nums">Rp 140.000</p>
+        </div>
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[#00D4AA]">Collected</span>
+          <p id="host-collected" class="font-outfit text-4xl font-extrabold text-[#00D4AA] mt-1 tabular-nums">Rp 55.000</p>
+        </div>
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[#FF6B6B]">Outstanding</span>
+          <p id="host-outstanding" class="font-outfit text-4xl font-extrabold text-[#FF6B6B] mt-1 tabular-nums">Rp 50.000</p>
+        </div>
+      </div>
+
+      <!-- Unboxed Payment Verification Queue -->
+      <div class="flex flex-col gap-5">
+        <h2 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Payment Verification Queue</h2>
+        <div class="flex flex-col gap-4">
+          <div class="px-8 py-6 rounded-[28px] bg-white shadow-[0_12px_36px_-14px_rgba(15,23,42,0.07)] flex flex-wrap items-center justify-between gap-6">
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Citra Lestari" class="w-12 h-12 rounded-full object-cover">
+              <div>
+                <p class="font-outfit font-bold text-lg text-[#0F172A]">Citra Lestari</p>
+                <p class="text-sm text-[#0F172A]/65">Rp 20.000 Verified via Tunai + <span class="font-bold text-[#0F172A]">Rp 10.000 Pending via QRIS</span> • Remaining Rp 5.000</p>
+              </div>
+            </div>
+            <div id="citra-actions" class="flex items-center gap-3">
+              <button type="button" onclick="verifyCitra(true)" class="px-5 py-2.5 rounded-full bg-[#00D4AA] text-[#0F172A] text-xs font-extrabold hover:brightness-95">Verify</button>
+              <button type="button" onclick="verifyCitra(false)" class="px-5 py-2.5 rounded-full bg-[#FF6B6B]/20 text-[#0F172A] text-xs font-extrabold hover:bg-[#FF6B6B]/35">Reject</button>
+            </div>
+          </div>
+
+          <div class="px-8 py-5 rounded-[28px] bg-white/70 flex flex-wrap items-center justify-between gap-6">
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4" alt="Eko Wijaya" class="w-12 h-12 rounded-full object-cover">
+              <div>
+                <p class="font-outfit font-bold text-lg text-[#0F172A]">Eko Wijaya</p>
+                <p class="text-sm text-[#0F172A]/65">Rp 35.000 Paid in Full via QRIS</p>
+              </div>
+            </div>
+            <span class="px-4 py-1.5 rounded-full bg-[#00D4AA]/15 text-[#0F172A] text-xs font-bold">Verified</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 4: GOR MANAGER MAIN PAGE                                       -->
+  <!-- ===================================================================== -->
+  <section id="screen-gor" class="app-screen hidden min-h-[1024px] pb-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="sticky top-4 z-30 max-w-[1280px] mx-auto px-8">
+      <header class="px-6 py-3 rounded-full bg-white/85 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.10)] flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-full bg-[#0F172A] text-[#C8FA00] flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">stadium</span>
+          </span>
+          <span class="font-outfit font-extrabold text-lg text-[#0F172A]">REDIGO</span>
+          <span class="px-3 py-1 rounded-full bg-[#00D4AA]/20 text-[#0F172A] text-xs font-bold">Workspace: GOR Platinum Manager (Malang)</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-semibold text-[#0F172A]">Dewi Anggraini</span>
+          <button type="button" onclick="logout()" class="px-4 py-2 rounded-full bg-[#0F172A]/5 hover:bg-[#FF6B6B]/15 text-xs font-bold text-[#0F172A]">Log Out</button>
+        </div>
+      </header>
+    </div>
+
+    <main class="max-w-[1280px] mx-auto px-10 pt-10 flex flex-col gap-10">
+      <div class="flex flex-wrap items-center justify-between gap-6">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-[#00D4AA] mb-1">Conflict-Free Court Timeline</p>
+          <h1 class="font-outfit text-4xl font-extrabold text-[#0F172A]">GOR Platinum Schedule</h1>
+        </div>
+        <button type="button" onclick="toast(&#39;Generated 14 conflict-free daily slots for 12 Dec 2026&#39;)" class="px-7 py-3.5 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-sm shadow-[0_14px_34px_-8px_rgba(200,250,0,0.65)]">
+          + Generate Daily Slots
+        </button>
+      </div>
+
+      <!-- Court Selector Pills -->
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" onclick="selectCourt(&#39;A1&#39;)" data-court="A1" class="court-pill px-5 py-3 rounded-full bg-[#0F172A] text-[#C8FA00] text-xs font-bold">Court A1 (Vinyl • Rp 50.000/hr)</button>
+        <button type="button" onclick="selectCourt(&#39;A2&#39;)" data-court="A2" class="court-pill px-5 py-3 rounded-full bg-white text-[#0F172A] text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]">Court A2 (Vinyl • Rp 50.000/hr)</button>
+        <button type="button" onclick="selectCourt(&#39;B1&#39;)" data-court="B1" class="court-pill px-5 py-3 rounded-full bg-white text-[#0F172A] text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]">Court B1 (Kayu • Rp 45.000/hr)</button>
+      </div>
+
+      <!-- Hourly Time Pills -->
+      <div id="gor-slots-grid" class="flex flex-wrap gap-3.5"></div>
+    </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 5: ADMIN MAIN PAGE                                             -->
+  <!-- ===================================================================== -->
+  <section id="screen-admin" class="app-screen hidden min-h-[1024px] pb-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="sticky top-4 z-30 max-w-[1280px] mx-auto px-8">
+      <header class="px-6 py-3 rounded-full bg-white/85 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.10)] flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-full bg-[#0F172A] text-[#C8FA00] flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+          </span>
+          <span class="font-outfit font-extrabold text-lg text-[#0F172A]">REDIGO</span>
+          <span class="px-3 py-1 rounded-full bg-[#0F172A] text-white text-xs font-bold">Workspace: Platform Admin</span>
+        </div>
+        <button type="button" onclick="logout()" class="px-4 py-2 rounded-full bg-[#0F172A]/5 hover:bg-[#FF6B6B]/15 text-xs font-bold text-[#0F172A]">Log Out</button>
+      </header>
+    </div>
+
+    <main class="max-w-[1280px] mx-auto px-10 pt-10 flex flex-col gap-12">
+      <!-- Airy Typographic KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 py-8 px-10 rounded-[32px] bg-white shadow-[0_20px_50px_-18px_rgba(15,23,42,0.08)]">
+        <div><span class="text-xs font-bold uppercase text-[#0F172A]/45">Total GORs</span><p class="font-outfit text-4xl font-extrabold text-[#0F172A] mt-1">12</p></div>
+        <div><span class="text-xs font-bold uppercase text-[#0F172A]/45">Active Events</span><p class="font-outfit text-4xl font-extrabold text-[#00D4AA] mt-1">28</p></div>
+        <div><span class="text-xs font-bold uppercase text-[#0F172A]/45">Registered Users</span><p class="font-outfit text-4xl font-extrabold text-[#0F172A] mt-1">1,420</p></div>
+        <div><span class="text-xs font-bold uppercase text-[#0F172A]/45">Verified Transactions</span><p class="font-outfit text-4xl font-extrabold text-[#0F172A] mt-1">Rp 42.8M</p></div>
+      </div>
+
+      <!-- Unboxed User & Multi-Role Matrix -->
+      <div class="flex flex-col gap-4">
+        <h2 class="font-outfit text-2xl font-extrabold text-[#0F172A]">User &amp; Multi-Role Matrix</h2>
+        <div id="admin-users-list" class="flex flex-col gap-3"></div>
+      </div>
+
+      <!-- Global Event Moderation Stream -->
+      <div class="flex flex-col gap-4">
+        <h2 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Global Event &amp; Venue Moderation</h2>
+        <div class="flex flex-col gap-3">
+          <div class="px-7 py-5 rounded-[24px] bg-white flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="font-outfit font-bold text-base text-[#0F172A]">Platinum Cup Pemula • GOR Platinum, Malang</p>
+              <p class="text-xs text-[#0F172A]/60">Host: Budi Santoso • 12 Dec 2026 • 16 Spots Open</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="toast(&#39;Editing Platinum Cup Pemula&#39;)" class="px-4 py-2 rounded-full bg-[#0F172A]/5 text-xs font-bold text-[#0F172A]">Edit</button>
+              <button type="button" onclick="toast(&#39;Event flagged for moderation review&#39;)" class="px-4 py-2 rounded-full bg-[#FF6B6B]/20 text-xs font-bold text-[#0F172A]">Cancel Event</button>
+            </div>
+          </div>
+          <div class="px-7 py-5 rounded-[24px] bg-white flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="font-outfit font-bold text-base text-[#0F172A]">Sparring Sabtu Malam • GOR Platinum, Malang</p>
+              <p class="text-xs text-[#0F172A]/60">Host: Budi Santoso • Completed • Rp 140.000 Pool</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="toast(&#39;Editing Sparring Sabtu Malam&#39;)" class="px-4 py-2 rounded-full bg-[#0F172A]/5 text-xs font-bold text-[#0F172A]">Edit</button>
+              <button type="button" onclick="toast(&#39;Completed event archived&#39;)" class="px-4 py-2 rounded-full bg-[#FF6B6B]/20 text-xs font-bold text-[#0F172A]">Cancel Event</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- FRAMELESS DRAWERS: SPLIT-BILL PAYMENT, RATE PLAYERS, EVENT BUILDER    -->
+  <!-- ===================================================================== -->
+  <div id="drawer-backdrop" onclick="closeDrawers()" class="hidden fixed inset-0 z-40 bg-[#0F172A]/35 backdrop-blur-sm"></div>
+
+  <!-- Split-Bill Payment Drawer -->
+  <div id="drawer-pay" class="hidden fixed inset-x-0 bottom-0 md:inset-y-6 md:right-6 md:left-auto md:w-[460px] z-50 bg-[#F7F9FC] rounded-[32px] p-8 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.3)] flex flex-col justify-between gap-6">
+    <div class="flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-[#C8FA00] text-[#0F172A] text-xs font-bold">Split-Bill Checkout</span>
+        <button type="button" onclick="closeDrawers()" class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-[#0F172A]">✕</button>
+      </div>
+      <div>
+        <h3 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Platinum Cup Pemula</h3>
+        <p class="text-sm text-[#0F172A]/65">Per-player split: <strong class="text-[#0F172A]">Rp 21.875</strong> (supports installment)</p>
+      </div>
+      <div class="flex flex-col gap-2.5">
+        <label class="px-5 py-3.5 rounded-full bg-white shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3 text-sm font-bold"><input type="radio" name="dpay" checked class="text-[#0F172A]"> QRIS Instant</span>
+          <span class="text-xs font-bold text-[#00D4AA]">Auto-verified</span>
+        </label>
+        <label class="px-5 py-3.5 rounded-full bg-white/70 flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3 text-sm font-bold"><input type="radio" name="dpay" class="text-[#0F172A]"> Transfer Bank</span>
+          <span class="text-xs text-[#0F172A]/55">BCA / Mandiri</span>
+        </label>
+        <label class="px-5 py-3.5 rounded-full bg-white/70 flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3 text-sm font-bold"><input type="radio" name="dpay" class="text-[#0F172A]"> Tunai (Cash)</span>
+          <span class="text-xs text-[#0F172A]/55">Pay at GOR</span>
+        </label>
+      </div>
+    </div>
+    <button type="button" onclick="confirmReservation()" class="w-full py-4 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-base shadow-[0_14px_34px_-8px_rgba(200,250,0,0.65)]">
+      Confirm &amp; Pay Rp 21.875
+    </button>
+  </div>
+
+  <!-- Rate Players Drawer -->
+  <div id="drawer-rate" class="hidden fixed inset-x-0 bottom-0 md:inset-y-6 md:right-6 md:left-auto md:w-[440px] z-50 bg-[#F7F9FC] rounded-[32px] p-8 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.3)] flex flex-col justify-between gap-6">
+    <div class="flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-[#00D4AA]/20 text-[#0F172A] text-xs font-bold">Partner Rating</span>
+        <button type="button" onclick="closeDrawers()" class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-[#0F172A]">✕</button>
+      </div>
+      <h3 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Rate Citra &amp; Eko</h3>
+      <div class="flex flex-col gap-4">
+        <div class="px-5 py-4 rounded-[24px] bg-white flex items-center justify-between">
+          <span class="text-sm font-bold">Skill Level</span>
+          <div id="rate-skill-stars" class="flex gap-1 text-xl cursor-pointer"></div>
+        </div>
+        <div class="px-5 py-4 rounded-[24px] bg-white flex items-center justify-between">
+          <span class="text-sm font-bold">Sportsmanship</span>
+          <div id="rate-sport-stars" class="flex gap-1 text-xl cursor-pointer"></div>
+        </div>
+      </div>
+    </div>
+    <button type="button" onclick="submitRatings()" class="w-full py-4 rounded-full bg-[#0F172A] text-white font-outfit font-bold text-base">
+      Submit Ratings
+    </button>
+  </div>
+
+  <!-- Host Event Builder Drawer -->
+  <div id="drawer-builder" class="hidden fixed inset-x-0 bottom-0 md:inset-y-6 md:right-6 md:left-auto md:w-[460px] z-50 bg-[#F7F9FC] rounded-[32px] p-8 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.3)] flex flex-col justify-between gap-6">
+    <div class="flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-[#C8FA00] text-[#0F172A] text-xs font-bold">New Event Builder</span>
+        <button type="button" onclick="closeDrawers()" class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-[#0F172A]">✕</button>
+      </div>
+      <h3 class="font-outfit text-2xl font-extrabold text-[#0F172A]">Create Sparring / Tournament</h3>
+      <input id="builder-title" type="text" value="Sparring Minggu Malam" class="w-full px-5 py-3 rounded-full bg-white border-0 text-sm font-semibold">
+      <select id="builder-slot" class="w-full px-5 py-3 rounded-full bg-white border-0 text-sm font-semibold">
+        <option value="A1|13:00–15:00">GOR Platinum • Court A1 (13:00–15:00 Available)</option>
+        <option value="B1|19:00–21:00">GOR Platinum • Court B1 (19:00–21:00 Available)</option>
+      </select>
+      <div class="px-5 py-4 rounded-[24px] bg-white flex items-center justify-between">
+        <span class="text-sm text-[#0F172A]/65">Auto Split-Bill (4 Players)</span>
+        <span class="font-outfit text-xl font-extrabold text-[#00D4AA]">Rp 35.000 / player</span>
+      </div>
+    </div>
+    <button type="button" onclick="publishNewEvent()" class="w-full py-4 rounded-full bg-[#C8FA00] text-[#0F172A] font-outfit font-bold text-base">
+      Publish Event
+    </button>
+  </div>
+
+  <script data-stitch-original-script="6d87e3c482327cd1===../../images/avatar_player_1.jpg|||5d51d06e612fd8d5===../../images/avatar_player_5.jpg|||cee07538b6f3d6ef===../../images/avatar_player_2.jpg|||80916f09cd3826d3===../../images/avatar_player_4.jpg|||2fe230a76d23fe47===../../images/avatar_player_3.jpg">
+    let selectedLoginRole = 'player';
+    let isMultiRole = false;
+    let activeCourt = 'A1';
+
+    const GOR_SLOTS = {
+      A1: [
+        { time: '08:00–12:00', status: 'Booked', label: 'Platinum Cup Pemula' },
+        { time: '13:00–15:00', status: 'Available', label: 'Open' },
+        { time: '15:00–17:00', status: 'Available', label: 'Open' },
+        { time: '17:00–19:00', status: 'Maintenance', label: 'Net & Floor Check' },
+        { time: '19:00–21:00', status: 'Booked', label: 'Sparring Sabtu Malam' }
+      ],
+      A2: [
+        { time: '08:00–12:00', status: 'Booked', label: 'Platinum Cup Pemula' },
+        { time: '13:00–16:00', status: 'Available', label: 'Open' },
+        { time: '18:00–21:00', status: 'Available', label: 'Open' }
+      ],
+      B1: [
+        { time: '08:00–10:00', status: 'Booked', label: 'Sparring Minggu Pagi' },
+        { time: '10:00–14:00', status: 'Available', label: 'Open' },
+        { time: '16:00–18:00', status: 'Maintenance', label: 'Wood Polish' },
+        { time: '19:00–21:00', status: 'Available', label: 'Open' }
+      ]
+    };
+
+    const ADMIN_USERS = [
+      { name: 'Andi Pratama', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA', roles: ['player'] },
+      { name: 'Budi Santoso', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBFS5JgodIWbP0UnstBxKdjD2LWSjR2FzUhm83VcXPCeRipUkK9E5OU88CtwJLtmEj0Rizhti23Q2Ky6W8kaj5eTUGyUnPJ0PEg7043E08avWv6-lGe_TRyzpDEPOJ4fW6UuPeYZZD1CG8MGHZIP-c4A6SHEBXs0WVxasT9CI5vzkre3R6JnThC35IWHPvISAS8T0fvsZ25itsUdGMsFeqPoXm5Nk19iy36t3QoRKIcctfrgYgygMF6qA', roles: ['player', 'host'] },
+      { name: 'Citra Lestari', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY', roles: ['player'] },
+      { name: 'Dewi Anggraini', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBPV5GuJFwOIuoU6p00G7rgJEf434DP2n7Ym0Kgpoiqkwt0Ea9cp9BhGWs1A1HGO4_zrJNORoRDeIR2qWTF1VAQz-oz4ThtxM2VQscVfUIHK5eGIiUiUvOWWk4Qt7-MkY_Ol6LUoUB4w8u4dDSXUNfJOR3XiP5XqZdL61G3m2LlsThV5CXgOnNJ2KnIDVKxVhlqQYaJnRnpZGsYRj-DWK1Ib6f_ihI5XdyIvatTX0kLqXp6oOSWl_kx4g', roles: ['gor_manager'] },
+      { name: 'Eko Wijaya', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4', roles: ['player'] }
+    ];
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function selectLoginRole(role) {
+      selectedLoginRole = role;
+      document.querySelectorAll('.login-role-pill').forEach(b => {
+        const active = b.dataset.loginRole === role;
+        b.className = active
+          ? 'login-role-pill px-4 py-2 rounded-full text-xs font-bold bg-[#0F172A] text-[#C8FA00] transition-all'
+          : 'login-role-pill px-4 py-2 rounded-full text-xs font-bold text-[#0F172A]/65 hover:text-[#0F172A] transition-all';
+      });
+    }
+
+    function signInSelectedRole() {
+      if (selectedLoginRole === 'player') quickLogin('player', 'Andi Pratama', false);
+      else if (selectedLoginRole === 'host') quickLogin('host', 'Budi Santoso', true);
+      else if (selectedLoginRole === 'gor') quickLogin('gor', 'Dewi Anggraini', false);
+      else quickLogin('admin', 'Admin Redigo', false);
+    }
+
+    function quickLogin(role, name, multi) {
+      isMultiRole = multi;
+      document.getElementById('player-name-badge').textContent = name;
+      const toggleBtn = document.getElementById('player-multi-toggle');
+      if (multi) toggleBtn.classList.remove('hidden');
+      else toggleBtn.classList.add('hidden');
+      showScreen(role);
+      toast(`Signed in as ${name}`);
+    }
+
+    function switchMultiRole(target) {
+      showScreen(target);
+      toast(`Switched to ${target === 'host' ? 'Host' : 'Player'} View`);
+    }
+
+    function logout() {
+      showScreen('login');
+      toast('Logged out');
+    }
+
+    function showScreen(name) {
+      document.querySelectorAll('.app-screen').forEach(s => s.classList.add('hidden'));
+      document.getElementById('screen-' + name).classList.remove('hidden');
+      if (name === 'gor') renderSlots();
+      if (name === 'admin') renderAdminUsers();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function filterEvents(type) {
+      document.querySelectorAll('.ev-filter').forEach(b => {
+        const active = b.dataset.f === type;
+        b.className = active
+          ? 'ev-filter px-4 py-2 rounded-full bg-[#0F172A] text-[#C8FA00] text-xs font-bold'
+          : 'ev-filter px-4 py-2 rounded-full bg-white text-[#0F172A]/70 text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]';
+      });
+      document.getElementById('card-tournament').style.display = (type === 'All' || type === 'Tournament') ? '' : 'none';
+      document.getElementById('card-sparring').style.display = (type === 'All' || type === 'Sparring') ? '' : 'none';
+    }
+
+    function verifyCitra(ok) {
+      const box = document.getElementById('citra-actions');
+      if (ok) {
+        box.innerHTML = '<span class="px-4 py-1.5 rounded-full bg-[#00D4AA]/20 text-[#0F172A] text-xs font-bold">Verified (+Rp 10.000)</span>';
+        document.getElementById('host-collected').textContent = 'Rp 65.000';
+        document.getElementById('host-outstanding').textContent = 'Rp 40.000';
+        toast('Citra Lestari QRIS payment verified!');
+      } else {
+        box.innerHTML = '<span class="px-4 py-1.5 rounded-full bg-[#FF6B6B]/20 text-[#0F172A] text-xs font-bold">Rejected</span>';
+        toast('Payment rejected');
+      }
+    }
+
+    function selectCourt(c) {
+      activeCourt = c;
+      document.querySelectorAll('.court-pill').forEach(p => {
+        const active = p.dataset.court === c;
+        p.className = active
+          ? 'court-pill px-5 py-3 rounded-full bg-[#0F172A] text-[#C8FA00] text-xs font-bold'
+          : 'court-pill px-5 py-3 rounded-full bg-white text-[#0F172A] text-xs font-bold shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)]';
+      });
+      renderSlots();
+    }
+
+    function renderSlots() {
+      const grid = document.getElementById('gor-slots-grid');
+      grid.innerHTML = (GOR_SLOTS[activeCourt] || []).map((s, idx) => {
+        const cls = s.status === 'Available'
+          ? 'bg-[#00D4AA]/20 text-[#0F172A] hover:bg-[#C8FA00]'
+          : s.status === 'Booked'
+            ? 'bg-[#0F172A] text-white'
+            : 'bg-[#FF6B6B]/20 text-[#0F172A]';
+        return `<button type="button" onclick="toggleSlot('${activeCourt}',${idx})" class="px-6 py-4 rounded-full ${cls} flex items-center gap-3 transition-all">
+          <span class="font-outfit font-bold text-sm">${s.time}</span>
+          <span class="text-xs opacity-80">• ${s.label}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function toggleSlot(court, idx) {
+      const s = GOR_SLOTS[court][idx];
+      if (s.status === 'Available') {
+        s.status = 'Maintenance'; s.label = 'Maintenance';
+        toast(`Court ${court} (${s.time}) set to Maintenance`);
+      } else if (s.status === 'Maintenance') {
+        s.status = 'Available'; s.label = 'Open';
+        toast(`Court ${court} (${s.time}) reopened`);
+      } else {
+        toast(`${s.time} is booked for ${s.label}`);
+      }
+      renderSlots();
+    }
+
+    function renderAdminUsers() {
+      const allRoles = ['player', 'host', 'gor_manager', 'admin'];
+      document.getElementById('admin-users-list').innerHTML = ADMIN_USERS.map((u, uIdx) => `
+        <div class="px-7 py-4 rounded-[24px] bg-white flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <img src="${u.avatar}" alt="${u.name}" class="w-10 h-10 rounded-full object-cover">
+            <span class="font-outfit font-bold text-base text-[#0F172A]">${u.name}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${allRoles.map(r => {
+              const has = u.roles.includes(r);
+              return `<button type="button" onclick="toggleUserRole(${uIdx},'${r}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${has ? 'bg-[#00D4AA]/25 text-[#0F172A]' : 'bg-[#F7F9FC] text-[#0F172A]/40'}">${r}</button>`;
+            }).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    function toggleUserRole(uIdx, role) {
+      const u = ADMIN_USERS[uIdx];
+      if (u.roles.includes(role)) u.roles = u.roles.filter(r => r !== role);
+      else u.roles.push(role);
+      renderAdminUsers();
+      toast(`Updated roles for ${u.name}`);
+    }
+
+    let skillRating = 5;
+    let sportRating = 5;
+
+    function renderStars() {
+      const sBox = document.getElementById('rate-skill-stars');
+      const pBox = document.getElementById('rate-sport-stars');
+      if (!sBox || !pBox) return;
+      sBox.innerHTML = [1,2,3,4,5].map(n => `<button type="button" onclick="skillRating=${n};renderStars();" class="${n<=skillRating?'text-[#C8FA00]':'text-[#0F172A]/20'}">★</button>`).join('');
+      pBox.innerHTML = [1,2,3,4,5].map(n => `<button type="button" onclick="sportRating=${n};renderStars();" class="${n<=sportRating?'text-[#00D4AA]':'text-[#0F172A]/20'}">★</button>`).join('');
+    }
+
+    function confirmReservation() {
+      closeDrawers();
+      const card = document.getElementById('card-tournament');
+      const btn = card.querySelector('button[onclick="openPayDrawer()"].px-8');
+      if (btn) {
+        btn.textContent = 'Reserved ✓';
+        btn.className = 'px-8 py-4 rounded-full bg-[#00D4AA]/25 text-[#0F172A] font-outfit font-bold text-base';
+      }
+      toast('Spot reserved! Rp 21.875 split-bill submitted.');
+    }
+
+    function submitRatings() {
+      closeDrawers();
+      const card = document.getElementById('card-sparring');
+      const btn = card.querySelector('button[onclick="openRateDrawer()"]');
+      if (btn) {
+        btn.textContent = `Rated ${skillRating}.0 ★`;
+        btn.className = 'self-start lg:self-center px-7 py-3.5 rounded-full bg-[#00D4AA]/20 text-[#0F172A] font-outfit font-bold text-sm';
+      }
+      toast(`Submitted ${skillRating}★ Skill & ${sportRating}★ Sportsmanship!`);
+    }
+
+    function publishNewEvent() {
+      const title = document.getElementById('builder-title')?.value || 'Sparring Minggu Malam';
+      const slotVal = (document.getElementById('builder-slot')?.value || 'A1|13:00–15:00').split('|');
+      const court = slotVal[0];
+      const time = slotVal[1];
+      const slot = (GOR_SLOTS[court] || []).find(s => s.time === time);
+      if (slot) {
+        slot.status = 'Booked';
+        slot.label = title;
+      }
+      closeDrawers();
+      toast(`Published "${title}" & locked Court ${court} (${time})!`);
+    }
+
+    function openPayDrawer() {
+      closeDrawers();
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('drawer-pay').classList.remove('hidden');
+    }
+    function openRateDrawer() {
+      closeDrawers();
+      renderStars();
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('drawer-rate').classList.remove('hidden');
+    }
+    function openBuilderDrawer() {
+      closeDrawers();
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('drawer-builder').classList.remove('hidden');
+    }
+    function closeDrawers() {
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+      document.getElementById('drawer-pay').classList.add('hidden');
+      document.getElementById('drawer-rate').classList.add('hidden');
+      document.getElementById('drawer-builder').classList.add('hidden');
+    }
+  </script>
+
+
+</body></html>

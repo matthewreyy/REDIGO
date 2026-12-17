@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REDIGO — Profile (Tablet)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-green': '#16A765',
+        'on-primary-green': '#061E28',
+        'electric-lime': '#C6F36B',
+        'on-electric-lime': '#142B35',
+        'neon-yellow': '#E9FF65',
+        'on-neon-yellow': '#142B35',
+        'supporting-accent': '#55C7E8',
+        'on-supporting-accent': '#061E28',
+        'primary': '#006D3F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D9F5E5',
+        'on-primary-container': '#00210F',
+        'deep-navy': '#142B35',
+        'on-deep-navy': '#FFFFFF',
+        'background': '#F4F8F3',
+        'on-background': '#142B35',
+        'surface': '#FFFFFF',
+        'on-surface': '#142B35',
+        'surface-container-low': '#EDF4EB',
+        'surface-container': '#E3EFE0',
+        'surface-container-high': '#D5E4D1',
+        'on-surface-variant': '#4B626D',
+        'outline': '#7D94A0',
+        'outline-variant': '#D5E4D1',
+        'success': '#006D3F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D9F5E5',
+        'on-success-container': '#00210F',
+        'warning': '#7A5200',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF3DF',
+        'on-warning-container': '#3B2600',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '56px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-outline-variant/60 px-gutter-lg h-16 flex items-center justify-between">
+      <span class="font-display text-headline-sm text-deep-navy" data-design-text-token="headline-sm">REDIGO</span>
+      <nav class="flex items-center gap-5">
+        <a href="#home" class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Home</a>
+        <a href="#find" class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Find a Match</a>
+        <a href="#activities" class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Activities</a>
+      </nav>
+      <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Andi ▾</span>
+    </header>
+
+    <main class="flex-1 flex flex-col">
+      <section class="w-full bg-surface-container-low px-gutter-lg py-gutter-xl flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi Pratama" class="w-16 h-16 rounded-full object-cover border-2 border-primary-green">
+          <div>
+            <h1 class="font-display text-headline-lg text-deep-navy" data-design-text-token="headline-lg">Andi Pratama</h1>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Roles: Player, Host • Malang</p>
+          </div>
+        </div>
+        <a href="#edit" class="font-label text-label-lg text-primary hover:underline" data-design-text-token="label-lg">Edit</a>
+      </section>
+
+      <section class="w-full bg-surface px-gutter-lg py-gutter-xl grid grid-cols-3 gap-6 border-b border-outline-variant">
+        <div class="pt-3 border-t-2 border-primary-green">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Player Level</span>
+          <p class="font-display text-headline-md text-primary mt-1" data-design-text-token="headline-md">Intermediate</p>
+        </div>
+        <div class="pt-3 border-t-2 border-electric-lime">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Average Skill</span>
+          <p class="font-display text-headline-md text-deep-navy tabular-nums mt-1" data-design-text-token="headline-md">4.6 / 5.0</p>
+        </div>
+        <div class="pt-3 border-t-2 border-supporting-accent">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Sportsmanship</span>
+          <p class="font-display text-headline-md text-deep-navy tabular-nums mt-1" data-design-text-token="headline-md">4.9 / 5.0</p>
+        </div>
+      </section>
+
+      <section class="w-full bg-surface px-gutter-lg py-6 divide-y divide-outline-variant border-b border-outline-variant">
+        <div class="py-4 flex justify-between gap-4">
+          <div>
+            <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Citra Lestari</p>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">&#34;Steady backhand defense and always punctual.&#34;</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-mono text-mono-md shrink-0 self-center" data-design-text-token="mono-md">5 / 5</span>
+        </div>
+        <div class="py-4 flex justify-between gap-4">
+          <div>
+            <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Eko Wijaya</p>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">&#34;Great rotation during Saturday sparring.&#34;</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-mono text-mono-md shrink-0 self-center" data-design-text-token="mono-md">4 / 5</span>
+        </div>
+      </section>
+    </main>
+  </div>
+</body></html>

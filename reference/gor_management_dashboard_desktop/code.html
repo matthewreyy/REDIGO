@@ -1,0 +1,256 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REDIGO — GOR Management Dashboard (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-green': '#16A765',
+        'on-primary-green': '#061E28',
+        'electric-lime': '#C6F36B',
+        'on-electric-lime': '#142B35',
+        'neon-yellow': '#E9FF65',
+        'on-neon-yellow': '#142B35',
+        'supporting-accent': '#55C7E8',
+        'on-supporting-accent': '#061E28',
+        'primary': '#006D3F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D9F5E5',
+        'on-primary-container': '#00210F',
+        'deep-navy': '#142B35',
+        'on-deep-navy': '#FFFFFF',
+        'background': '#F4F8F3',
+        'on-background': '#142B35',
+        'surface': '#FFFFFF',
+        'on-surface': '#142B35',
+        'surface-container-low': '#EDF4EB',
+        'surface-container': '#E3EFE0',
+        'surface-container-high': '#D5E4D1',
+        'on-surface-variant': '#4B626D',
+        'outline': '#7D94A0',
+        'outline-variant': '#D5E4D1',
+        'success': '#006D3F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D9F5E5',
+        'on-success-container': '#00210F',
+        'warning': '#7A5200',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF3DF',
+        'on-warning-container': '#3B2600',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '56px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Open Left Sidebar -->
+    <aside class="w-64 shrink-0 bg-surface-container-low border-r border-outline-variant p-6 flex flex-col justify-between">
+      <div class="flex flex-col gap-8">
+        <a href="#home" class="inline-flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-sm bg-primary-green flex items-center justify-center text-neon-yellow">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L8 13H16L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9 13L10 18H14L15 13" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <circle cx="12" cy="19.5" r="2" fill="currentColor"></circle>
+            </svg>
+          </span>
+          <span class="font-display text-headline-sm text-deep-navy tracking-tight" data-design-text-token="headline-sm">REDIGO</span>
+        </a>
+
+        <nav aria-label="GOR Manager navigation" class="flex flex-col gap-1">
+          <a href="#overview" class="py-2 border-l-2 border-transparent pl-3 font-label text-label-lg text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-lg">Overview</a>
+          <a href="#courts" class="py-2 border-l-2 border-transparent pl-3 font-label text-label-lg text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-lg">Courts</a>
+          <a href="#schedule" class="py-2 border-l-2 border-primary-green pl-3 font-label text-label-lg text-primary" data-design-text-token="label-lg">Schedule</a>
+          <a href="#history" class="py-2 border-l-2 border-transparent pl-3 font-label text-label-lg text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-lg">Usage History</a>
+        </nav>
+      </div>
+      <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">GOR Platinum, Malang</span>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col">
+      <header class="h-16 bg-surface border-b border-outline-variant/60 px-gutter-xl flex items-center justify-between">
+        <span class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">GOR Management — GOR Platinum, Malang</span>
+        <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Dewi Anggraini • GOR Manager ▾</span>
+      </header>
+
+      <main class="flex-1 flex flex-col">
+        <!-- Courts Band (Soft Mint) -->
+        <section id="courts" class="w-full bg-background px-gutter-xl py-10 flex flex-col gap-4">
+          <div class="flex items-center justify-between max-w-[1040px]">
+            <h1 class="font-display text-headline-lg text-deep-navy" data-design-text-token="headline-lg">Courts</h1>
+            <a href="#add-court" class="font-label text-label-lg text-primary hover:underline" data-design-text-token="label-lg">+ Add court</a>
+          </div>
+          <div class="overflow-x-auto max-w-[1040px]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant">
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Court Number</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Floor Type</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase text-right" data-design-text-token="label-md">Price per Hour</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="py-4 font-title text-title-md text-deep-navy" data-design-text-token="title-md">Court A1</td>
+                  <td class="py-4 font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Vinyl</td>
+                  <td class="py-4 font-mono text-mono-md text-primary text-right tabular-nums" data-design-text-token="mono-md">Rp 50.000</td>
+                </tr>
+                <tr>
+                  <td class="py-4 font-title text-title-md text-deep-navy" data-design-text-token="title-md">Court A2</td>
+                  <td class="py-4 font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Vinyl</td>
+                  <td class="py-4 font-mono text-mono-md text-primary text-right tabular-nums" data-design-text-token="mono-md">Rp 50.000</td>
+                </tr>
+                <tr>
+                  <td class="py-4 font-title text-title-md text-deep-navy" data-design-text-token="title-md">Court B1</td>
+                  <td class="py-4 font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Wood</td>
+                  <td class="py-4 font-mono text-mono-md text-primary text-right tabular-nums" data-design-text-token="mono-md">Rp 45.000</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Weekly Schedule Band (White Surface) -->
+        <section id="schedule" class="w-full bg-surface px-gutter-xl py-10 flex flex-col gap-4 border-b border-outline-variant">
+          <div class="flex flex-wrap items-center justify-between gap-4 max-w-[1040px]">
+            <div>
+              <h2 class="font-headline text-headline-sm text-deep-navy" data-design-text-token="headline-sm">Weekly Schedule (Sat, 5 Dec 2026)</h2>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Click a booked slot to inspect its event. Overlapping slots are not allowed.</p>
+            </div>
+            <div class="flex items-center gap-4">
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-primary" data-design-text-token="label-md"><span class="w-2.5 h-2.5 rounded-full bg-primary-green"></span>Available</span>
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-deep-navy" data-design-text-token="label-md"><span class="w-2.5 h-2.5 rounded-full bg-deep-navy"></span>Booked</span>
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-warning" data-design-text-token="label-md"><span class="w-2.5 h-2.5 rounded-full bg-warning"></span>Maintenance</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-w-[1040px]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant">
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Time</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Court A1 (Vinyl)</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Court A2 (Vinyl)</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Court B1 (Wood)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="py-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">08:00–10:00</td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                  <td class="py-4 font-body text-body-md text-deep-navy" data-design-text-token="body-md">Booked: Sparring Minggu Pagi</td>
+                </tr>
+                <tr>
+                  <td class="py-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">17:00–19:00</td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md" data-design-text-token="label-md">Maintenance (Net check)</span></td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                </tr>
+                <tr>
+                  <td class="py-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">19:00–21:00</td>
+                  <td class="py-4 font-body text-body-md text-deep-navy" data-design-text-token="body-md">Booked: Sparring Sabtu Malam</td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                  <td class="py-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Available</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Usage History Band (Soft Mint) -->
+        <section id="history" class="w-full bg-background px-gutter-xl py-10 flex flex-col gap-4">
+          <div class="flex items-center justify-between max-w-[1040px]">
+            <h2 class="font-headline text-headline-sm text-deep-navy" data-design-text-token="headline-sm">Usage History</h2>
+            <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Filter: December 2026 • All Courts</span>
+          </div>
+          <div class="overflow-x-auto max-w-[1040px]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant">
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Date</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Court</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Time</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase" data-design-text-token="label-md">Event</th>
+                  <th class="py-2.5 font-label text-label-md text-primary uppercase text-right" data-design-text-token="label-md">Type</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="py-4 font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">5 Dec 2026</td>
+                  <td class="py-4 font-body text-body-md text-deep-navy" data-design-text-token="body-md">Court A1</td>
+                  <td class="py-4 font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">19:00–21:00</td>
+                  <td class="py-4 font-title text-title-md text-deep-navy" data-design-text-token="title-md">Sparring Sabtu Malam</td>
+                  <td class="py-4 text-right"><span class="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md" data-design-text-token="label-md">Sparring</span></td>
+                </tr>
+                <tr>
+                  <td class="py-4 font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">12 Dec 2026</td>
+                  <td class="py-4 font-body text-body-md text-deep-navy" data-design-text-token="body-md">Courts A1, A2</td>
+                  <td class="py-4 font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">09:00–17:00</td>
+                  <td class="py-4 font-title text-title-md text-deep-navy" data-design-text-token="title-md">Platinum Cup Pemula</td>
+                  <td class="py-4 text-right"><span class="inline-block px-2.5 py-0.5 rounded-full bg-neon-yellow text-on-neon-yellow font-label text-label-md" data-design-text-token="label-md">Tournament</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body></html>

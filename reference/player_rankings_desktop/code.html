@@ -1,0 +1,416 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REDIGO — Player Rankings (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-green': '#16A765',
+        'on-primary-green': '#061E28',
+        'electric-lime': '#C6F36B',
+        'on-electric-lime': '#142B35',
+        'neon-yellow': '#E9FF65',
+        'on-neon-yellow': '#142B35',
+        'supporting-accent': '#55C7E8',
+        'on-supporting-accent': '#061E28',
+        'primary': '#006D3F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D9F5E5',
+        'on-primary-container': '#00210F',
+        'deep-navy': '#142B35',
+        'on-deep-navy': '#FFFFFF',
+        'background': '#F4F8F3',
+        'on-background': '#142B35',
+        'surface': '#FFFFFF',
+        'on-surface': '#142B35',
+        'surface-container-low': '#EDF4EB',
+        'surface-container': '#E3EFE0',
+        'surface-container-high': '#D5E4D1',
+        'on-surface-variant': '#4B626D',
+        'outline': '#7D94A0',
+        'outline-variant': '#D5E4D1',
+        'success': '#006D3F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D9F5E5',
+        'on-success-container': '#00210F',
+        'warning': '#7A5200',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF3DF',
+        'on-warning-container': '#3B2600',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '56px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Frameless Sticky Header -->
+    <header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-outline-variant/60">
+      <div class="max-w-[1280px] mx-auto px-gutter-xl h-20 flex items-center justify-between gap-8">
+        <a href="#home" class="inline-flex items-center gap-2.5 shrink-0">
+          <span class="w-9 h-9 rounded-sm bg-primary-green flex items-center justify-center text-neon-yellow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L8 13H16L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9 13L10 18H14L15 13" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <circle cx="12" cy="19.5" r="2" fill="currentColor"></circle>
+            </svg>
+          </span>
+          <span class="font-display text-headline-sm text-deep-navy tracking-tight" data-design-text-token="headline-sm">REDIGO</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-8 h-full">
+          <a href="#home" class="h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-deep-navy font-label text-label-lg" data-design-text-token="label-lg">Home</a>
+          <a href="#find" class="h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-deep-navy font-label text-label-lg" data-design-text-token="label-lg">Find a Match</a>
+          <a href="#tournaments" class="h-full inline-flex items-center border-b-2 border-primary-green text-primary font-label text-label-lg" data-design-text-token="label-lg">Tournaments</a>
+          <a href="#activities" class="h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-deep-navy font-label text-label-lg" data-design-text-token="label-lg">My Activities</a>
+        </nav>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi Pratama" class="w-8 h-8 rounded-full object-cover border border-primary-green">
+          <span class="font-label text-label-lg text-deep-navy" data-design-text-token="label-lg">Andi Pratama</span>
+          <span class="font-label text-label-md text-primary" data-design-text-token="label-md">• Player ▾</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col">
+
+      <!-- Top Header & Underline Tabs Band (Soft Mint Gradient) -->
+      <section class="w-full bg-gradient-to-b from-surface-container-low to-background py-10">
+        <div class="max-w-[1280px] mx-auto px-gutter-xl flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div class="flex flex-col gap-2">
+            <span class="self-start px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-md" data-design-text-token="label-md">
+              Season 4 • Malang
+            </span>
+            <h1 class="font-display text-headline-lg text-deep-navy" data-design-text-token="headline-lg">Player Rankings</h1>
+            <p class="font-body text-body-lg text-on-surface-variant" data-design-text-token="body-lg">
+              Skill and sportsmanship ratings updated after every verified sparring match and tournament bracket.
+            </p>
+          </div>
+
+          <div role="tablist" aria-label="Leaderboard category" class="flex items-center gap-7 border-b border-outline-variant">
+            <button role="tab" aria-selected="true" class="pb-3 border-b-2 border-primary-green text-primary font-label text-label-lg" data-design-text-token="label-lg">Doubles</button>
+            <button role="tab" aria-selected="false" class="pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-deep-navy font-label text-label-lg" data-design-text-token="label-lg">Singles</button>
+            <button role="tab" aria-selected="false" class="pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-deep-navy font-label text-label-lg" data-design-text-token="label-lg">Clubs</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Frameless Top 3 Podium Band (White Surface) -->
+      <section aria-label="Top 3 players podium" class="w-full bg-surface py-12">
+        <div class="max-w-[1280px] mx-auto px-gutter-xl grid grid-cols-1 md:grid-cols-3 gap-12 items-end">
+
+          <!-- #2 -->
+          <article class="order-2 md:order-1 pt-6 border-t-2 border-electric-lime flex flex-col items-start gap-4">
+            <div class="flex items-center justify-between w-full">
+              <span class="px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-md tabular-nums" data-design-text-token="label-md">#2 Rank</span>
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Advanced</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Citra Lestari" class="w-16 h-16 rounded-full object-cover border-2 border-electric-lime">
+              <div>
+                <h2 class="font-title text-title-lg text-deep-navy" data-design-text-token="title-lg">Citra Lestari</h2>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@citralestari • GOR Platinum</p>
+              </div>
+            </div>
+            <div class="w-full pt-4 border-t border-outline-variant flex items-baseline justify-between">
+              <div>
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Skill Score</span>
+                <span class="font-headline text-headline-md text-primary tabular-nums" data-design-text-token="headline-md">1,895</span>
+              </div>
+              <div class="text-right">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Fair Play</span>
+                <span class="font-title text-title-lg text-deep-navy tabular-nums" data-design-text-token="title-lg">99%</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- #1 Champion -->
+          <article class="order-1 md:order-2 pt-6 border-t-4 border-primary-green flex flex-col items-start gap-4">
+            <div class="flex items-center justify-between w-full">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-neon-yellow text-on-neon-yellow font-label text-label-md tabular-nums" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">emoji_events</span>
+                <span>#1 Champion</span>
+              </span>
+              <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Advanced</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi Pratama" class="w-20 h-20 rounded-full object-cover border-2 border-primary-green">
+              <div>
+                <h2 class="font-headline text-headline-sm text-deep-navy" data-design-text-token="headline-sm">Andi Pratama</h2>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@andipratama • GOR Platinum</p>
+              </div>
+            </div>
+            <div class="w-full pt-4 border-t border-outline-variant flex items-baseline justify-between">
+              <div>
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Skill Score</span>
+                <span class="font-headline text-headline-lg text-primary tabular-nums" data-design-text-token="headline-lg">1,940</span>
+              </div>
+              <div class="text-right">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Fair Play</span>
+                <span class="font-headline text-headline-sm text-deep-navy tabular-nums" data-design-text-token="headline-sm">98%</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- #3 -->
+          <article class="order-3 pt-6 border-t-2 border-supporting-accent flex flex-col items-start gap-4">
+            <div class="flex items-center justify-between w-full">
+              <span class="px-3 py-1 rounded-full bg-supporting-accent/25 text-deep-navy font-label text-label-md tabular-nums" data-design-text-token="label-md">#3 Rank</span>
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Intermediate</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4" alt="Eko Wijaya" class="w-16 h-16 rounded-full object-cover border-2 border-supporting-accent">
+              <div>
+                <h2 class="font-title text-title-lg text-deep-navy" data-design-text-token="title-lg">Eko Wijaya</h2>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@ekowijaya • GOR Platinum</p>
+              </div>
+            </div>
+            <div class="w-full pt-4 border-t border-outline-variant flex items-baseline justify-between">
+              <div>
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Skill Score</span>
+                <span class="font-headline text-headline-md text-deep-navy tabular-nums" data-design-text-token="headline-md">1,840</span>
+              </div>
+              <div class="text-right">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase block" data-design-text-token="label-sm">Fair Play</span>
+                <span class="font-title text-title-lg text-deep-navy tabular-nums" data-design-text-token="title-lg">97%</span>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Full Season Leaderboard Band (Soft Mint Background) -->
+      <section aria-labelledby="leaderboard-table-heading" class="w-full bg-background py-12 flex-1">
+        <div class="max-w-[1280px] mx-auto px-gutter-xl flex flex-col gap-6">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="leaderboard-table-heading" class="font-headline text-headline-md text-deep-navy" data-design-text-token="headline-md">Full Season Rankings</h2>
+              <p class="font-body text-body-md text-on-surface-variant mt-1" data-design-text-token="body-md">Malang Badminton Community • Verified December 2026 standings</p>
+            </div>
+            <div class="relative flex items-center w-full sm:w-72">
+              <span class="material-symbols-outlined text-[18px] text-outline absolute left-0 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search player username..." aria-label="Search leaderboard" class="w-full min-h-[40px] pl-7 pr-2 py-2 bg-transparent border-0 border-b border-outline focus:border-primary focus:ring-0 font-body text-body-md text-deep-navy placeholder:text-outline">
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant">
+                  <th class="py-3 pr-4 font-label text-label-sm text-on-surface-variant uppercase" data-design-text-token="label-sm">Rank</th>
+                  <th class="py-3 px-4 font-label text-label-sm text-on-surface-variant uppercase" data-design-text-token="label-sm">Player</th>
+                  <th class="py-3 px-4 font-label text-label-sm text-on-surface-variant uppercase" data-design-text-token="label-sm">Skill Rating</th>
+                  <th class="py-3 px-4 font-label text-label-sm text-on-surface-variant uppercase" data-design-text-token="label-sm">Sportsmanship</th>
+                  <th class="py-3 px-4 font-label text-label-sm text-on-surface-variant uppercase" data-design-text-token="label-sm">Level</th>
+                  <th class="py-3 pl-4 font-label text-label-sm text-on-surface-variant uppercase text-right" data-design-text-token="label-sm">Matches</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-neon-yellow text-on-neon-yellow inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">1</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrCavy6Q7J_jLqKCFGmQ15Ba7DziwXXfYO2WRez-_iDvK-d0uxlBesK5YwbQNhm_qTIz229wMqH-WW74VA7Xn2BzT7VlD-hC23aFwuTcV0S5tYonhX7bu1kHAFUtQg-vFOg6lfOrrkvUSN26_XgIfyF3Viz5y3Qc-oZvIqm71yP8953CQJ3aL2wt5j_0hr1oOhkgJetr7h-QL3Bc6GNifrYLu7XwVsynN6PcfpCVUtUTPq0XAXlvkOs6xA" alt="Andi Pratama" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Andi Pratama</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@andipratama</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-primary tabular-nums" data-design-text-token="mono-md">1,940</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">98% (4.9)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-neon-yellow text-on-neon-yellow font-label text-label-md" data-design-text-token="label-md">Advanced</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">42</td>
+                </tr>
+
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-electric-lime text-on-electric-lime inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">2</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBvkgVM5v0anOnFPTCjr-AkYiobUCOR4XZSnwpKiKDLugnHE7YBk6qGYWB85P-x4nFNShDaewRYlSUmZAQ5YcdI-mGtNMi_1mxDfJjPWvHEHoqDNkdib-0mj2ZsI8cSAEnYZkolx4WoOCvcz29WBy-JFhuVJ-CFKc_tbiM9UhCikGLWuJ9FBZ-lTbmeN5zNl6ZXybiSum5WA_qwMjLyxf-wifRcBEBKHv1tIxoTceYGn8GaHrKZ723RzGY" alt="Citra Lestari" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Citra Lestari</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@citralestari</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-primary tabular-nums" data-design-text-token="mono-md">1,895</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">99% (4.9)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-neon-yellow text-on-neon-yellow font-label text-label-md" data-design-text-token="label-md">Advanced</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">38</td>
+                </tr>
+
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-supporting-accent/25 text-deep-navy inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">3</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBB7ch49qO8ZzGxbZPnFZgF1Tp0o8MKWovLAb64SgfmbPicQDdg2sENnAtXwKsVqv2-N4L3YMkjN-wjDJFKwT2iABkXq_giuC7gKiPzoQlszcs13KpeHlb053AaN8Li2ollz4n4vV-Ctypjc3lkIq_bKNjfWI6UIlo3DHzmEZH4KwQp73ffCZLRN-oFCgBBxroN8YmPoYVlDYXa-Uvj5VzTlDaMPg_a3_R8m8hfQOtw613YfOxonz46Pl4" alt="Eko Wijaya" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Eko Wijaya</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@ekowijaya</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">1,840</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">97% (4.8)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-md" data-design-text-token="label-md">Intermediate</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">35</td>
+                </tr>
+
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-surface-container text-on-surface-variant inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">4</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPV5GuJFwOIuoU6p00G7rgJEf434DP2n7Ym0Kgpoiqkwt0Ea9cp9BhGWs1A1HGO4_zrJNORoRDeIR2qWTF1VAQz-oz4ThtxM2VQscVfUIHK5eGIiUiUvOWWk4Qt7-MkY_Ol6LUoUB4w8u4dDSXUNfJOR3XiP5XqZdL61G3m2LlsThV5CXgOnNJ2KnIDVKxVhlqQYaJnRnpZGsYRj-DWK1Ib6f_ihI5XdyIvatTX0kLqXp6oOSWl_kx4g" alt="Siti Rahmawati" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Siti Rahmawati</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@sitirahma</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">1,790</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">98% (4.9)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-md" data-design-text-token="label-md">Intermediate</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">31</td>
+                </tr>
+
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-surface-container text-on-surface-variant inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">5</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBFS5JgodIWbP0UnstBxKdjD2LWSjR2FzUhm83VcXPCeRipUkK9E5OU88CtwJLtmEj0Rizhti23Q2Ky6W8kaj5eTUGyUnPJ0PEg7043E08avWv6-lGe_TRyzpDEPOJ4fW6UuPeYZZD1CG8MGHZIP-c4A6SHEBXs0WVxasT9CI5vzkre3R6JnThC35IWHPvISAS8T0fvsZ25itsUdGMsFeqPoXm5Nk19iy36t3QoRKIcctfrgYgygMF6qA" alt="Bagus Santoso" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Bagus Santoso</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@bagussantoso</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">1,745</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">96% (4.7)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-md" data-design-text-token="label-md">Intermediate</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">29</td>
+                </tr>
+
+                <tr class="hover:bg-surface/70 transition-colors">
+                  <td class="py-4 pr-4">
+                    <span class="w-7 h-7 rounded-full bg-surface-container text-on-surface-variant inline-flex items-center justify-center font-label text-label-md tabular-nums" data-design-text-token="label-md">6</span>
+                  </td>
+                  <td class="py-4 px-4">
+                    <div class="flex items-center gap-3">
+                      <img src="https://lh3.googleusercontent.com/aida/ALJJyrC5Hh_sOMUwJcoN5-_n-sNF-ZaftpTuwyfq0BI-DbbvUeK1I2-gtTIwrXVEmROS375GrFB-DF9uWCYRqL-yaRgwhTp4IFiN5hG814cUr50aMEhTzsJWnlnExuKzLlLEXpOKMCcNLeI0lY_uToPmGlZmt8uDepoYWoFv-f5e8GoTdKgDotocEvyv3TquuoZnQ2oH8oAt_molFoyWj_tfBZFQsLyX_K08_WzD7pE9f6eNGkbpPDsEVLyucNw" alt="Ayu Lestari" class="w-9 h-9 rounded-full object-cover">
+                      <div>
+                        <p class="font-title text-title-md text-deep-navy" data-design-text-token="title-md">Ayu Lestari</p>
+                        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">@ayulestari</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-4 px-4 font-mono text-mono-md text-deep-navy tabular-nums" data-design-text-token="mono-md">1,680</td>
+                  <td class="py-4 px-4 font-body text-body-md text-deep-navy tabular-nums" data-design-text-token="body-md">99% (5.0)</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-supporting-accent/25 text-deep-navy font-label text-label-md" data-design-text-token="label-md">Beginner</span>
+                  </td>
+                  <td class="py-4 pl-4 font-mono text-mono-md text-deep-navy text-right tabular-nums" data-design-text-token="mono-md">24</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Frameless Footer -->
+    <footer class="w-full bg-surface border-t border-outline-variant py-8">
+      <div class="max-w-[1280px] mx-auto px-gutter-xl flex items-center justify-between gap-4">
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">© 2026 REDIGO Badminton Platform • Malang</p>
+        <div class="flex items-center gap-6">
+          <a href="#find" class="font-label text-label-md text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-md">Find a Match</a>
+          <a href="#tournaments" class="font-label text-label-md text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-md">Tournaments</a>
+          <a href="#host" class="font-label text-label-md text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-md">Host a Session</a>
+          <a href="#gor" class="font-label text-label-md text-on-surface-variant hover:text-deep-navy" data-design-text-token="label-md">Partner GOR</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>
