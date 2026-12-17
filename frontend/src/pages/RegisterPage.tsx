@@ -34,9 +34,9 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = registerAndLogin({ name, email, password });
+    const result = await registerAndLogin({ name, email, password });
     if (!result.ok) {
       setErrorMessage(result.error ?? 'Gagal membuat akun baru.');
       return;

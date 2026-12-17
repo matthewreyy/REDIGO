@@ -238,13 +238,13 @@ export function HostDashboardPage() {
       });
   }, [hostPaymentStatuses, payments, registrations, selectedEventId]);
 
-  const handleVerifyAction = (
+  const handleVerifyAction = async (
     paymentId: number,
     playerName: string,
     amount: number,
     status: 'verified' | 'rejected',
   ) => {
-    const res = verifyPayment(paymentId, status);
+    const res = await verifyPayment(paymentId, status);
     if (!res.ok) {
       setToastFeedback({
         type: 'error',
@@ -287,7 +287,7 @@ export function HostDashboardPage() {
         ? Math.round((estimatedTotalCost / numMax) * 100) / 100
         : 0;
 
-  const handleCreateEventSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleCreateEventSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!session) return;
 
@@ -305,7 +305,7 @@ export function HostDashboardPage() {
       return;
     }
 
-    const res = createEvent({
+    const res = await createEvent({
       host_id: session.user_id,
       gor_id: chosenCourt.gor_id,
       court_id: chosenCourt.court_id,

@@ -37,9 +37,9 @@ export function LoginPage() {
     if (errorMessage) setErrorMessage(null);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = loginByEmail(email, password);
+    const result = await loginByEmail(email, password);
     if (!result.ok || !result.session) {
       setErrorMessage(result.error ?? 'Gagal masuk ke akun.');
       return;

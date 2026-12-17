@@ -205,11 +205,11 @@ export function MyActivitiesPage() {
     (c) => c.key === selectedTargetKey,
   );
 
-  const handleSubmitRating = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmitRating = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeTarget || !session) return;
 
-    const result = addRating(
+    const result = await addRating(
       session.user_id,
       activeTarget.targetUserId,
       activeTarget.eventId,

@@ -22,6 +22,7 @@ import {
   MOCK_USERS,
   MOCK_USER_ROLES,
 } from '../data/mock';
+import { ApiError, api, getAuthToken } from '../lib/api';
 import type {
   ActionResult,
   CostSplit,
@@ -46,6 +47,7 @@ import type {
   Registration,
   Role,
   RoleName,
+  SkillLevel,
   SparringDetail,
   SuggestedLevel,
   TournamentDetail,
@@ -54,6 +56,158 @@ import type {
 } from '../types/redigo';
 
 const STORE_STORAGE_KEY = 'redigo_mock_db_v4';
+
+interface ApiEventListingRow {
+  event_id: number | string;
+  title: string;
+  event_type: string;
+  gor_name: string;
+  city: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  target_skill_level: string | null;
+  remaining_quota: number | string;
+  fee_per_player: number | string;
+}
+
+const VALID_SKILL_LEVELS: SkillLevel[] = [
+  'Beginner',
+  'Intermediate',
+  'Advanced',
+  'All Level',
+];
+
+function normalizeSqlDate(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.length >= 10 ? value.slice(0, 10) : value;
+}
+
+function normalizeSqlTime(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.length >= 5 ? value.slice(0, 5) : value;
+}
+
+function mapApiEventListingRow(row: ApiEventListingRow): EventListingView {
+  const rawLevel = row.target_skill_level;
+  const targetSkillLevel =
+    typeof rawLevel === 'string' &&
+    VALID_SKILL_LEVELS.includes(rawLevel as SkillLevel)
+      ? (rawLevel as SkillLevel)
+      : null;
+
+  return {
+    event_id: Number(row.event_id),
+    title: String(row.title ?? ''),
+    event_type: row.event_type === 'tournament' ? 'tournament' : 'sparring',
+    gor_name: String(row.gor_name ?? ''),
+    city: String(row.city ?? ''),
+    event_date: normalizeSqlDate(row.event_date),
+    start_time: normalizeSqlTime(row.start_time),
+    end_time: normalizeSqlTime(row.end_time),
+    target_skill_level: targetSkillLevel,
+    remaining_quota: Number(row.remaining_quota ?? 0),
+    fee_per_player: Number(row.fee_per_player ?? 0),
+  };
+}
+
+interface ApiRankingRow {
+  user_id: number | string;
+  name: string;
+  total_ratings: number | string;
+  avg_skill: number | string;
+  avg_sportsmanship: number | string;
+  suggested_level: string;
+}
+
+interface ApiCourtsResponse {
+  courts: Array<{
+    court_id: number | string;
+    gor_id: number | string;
+    court_number: string;
+    floor_type: string | null;
+    hourly_price: number | string;
+    gor_name?: string;
+    address?: string;
+    city?: string;
+    phone_contact?: string | null;
+    manager_id?: number | string;
+  }>;
+  usage_history?: Array<{
+    gor_name: string;
+    court_number: string;
+    date: string;
+    start_time: string;
+    end_time: string;
+    status: CourtScheduleStatus;
+    event_title: string | null;
+    event_type: 'sparring' | 'tournament' | null;
+  }>;
+  available_slots?: Array<{
+    schedule_id: number | string;
+    court_id: number | string;
+    event_id: number | null;
+    date: string;
+    start_time: string;
+    end_time: string;
+    status: CourtScheduleStatus;
+  }>;
+}
+
+interface ApiMyRegistrationRow {
+  registration_id: number | string;
+  event_id: number | string;
+  player_id: number | string;
+  registration_date: string;
+  registration_status: 'registered' | 'confirmed' | 'cancelled';
+  title: string;
+  split_id?: number | string;
+  amount_due: number | string;
+  split_created_at?: string;
+  total_verified: number | string;
+  pending_amount: number | string;
+  remaining_due: number | string;
+  payment_state: 'Lunas' | 'Belum lunas';
+}
+
+interface ApiPendingPaymentRow {
+  payment_id: number | string;
+  registration_id: number | string;
+  amount_paid: number | string;
+  payment_method: PaymentMethod;
+  payment_status: 'pending' | 'verified' | 'rejected';
+  payment_date: string;
+}
+
+function mapApiRankingRow(row: ApiRankingRow): PlayerRatingSummaryView {
+  const lvl: SuggestedLevel =
+    row.suggested_level === 'Beginner' ||
+    row.suggested_level === 'Intermediate' ||
+    row.suggested_level === 'Advanced'
+      ? row.suggested_level
+      : 'Intermediate';
+
+  return {
+    user_id: Number(row.user_id),
+    name: String(row.name ?? ''),
+    total_ratings: Number(row.total_ratings ?? 0),
+    avg_skill: Number(row.avg_skill ?? 0),
+    avg_sportsmanship: Number(row.avg_sportsmanship ?? 0),
+    suggested_level: lvl,
+  };
+}
+
+function extractEventListingRows(payload: unknown): ApiEventListingRow[] | null {
+  if (Array.isArray(payload)) {
+    return payload as ApiEventListingRow[];
+  }
+  if (payload && typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.data)) return obj.data as ApiEventListingRow[];
+    if (Array.isArray(obj.events)) return obj.events as ApiEventListingRow[];
+  }
+  return null;
+}
 
 interface RedigoStoreState {
   users: User[];
@@ -107,6 +261,10 @@ function loadStoreState(): RedigoStoreState {
 }
 
 interface RedigoContextValue extends RedigoStoreState {
+  // Backend API sync status
+  loading: boolean;
+  error: string | null;
+  refreshEvents: () => Promise<void>;
   // Dynamic SQL View Selectors
   getEventQuota: () => EventQuotaView[];
   getPaymentStatus: () => PaymentStatusView[];
@@ -114,12 +272,12 @@ interface RedigoContextValue extends RedigoStoreState {
   getPlayerRatingSummary: () => PlayerRatingSummaryView[];
   getEventListing: () => EventListingView[];
   getCourtUsageHistory: (gorId?: number) => CourtUsageHistoryView[];
-  // Simulated SQL Stored Procedure Actions
+  // SQL Stored Procedure & REST API Actions
   submitPayment: (
     registrationId: number,
     amountPaid: number,
     paymentMethod: PaymentMethod,
-  ) => ActionResult<Payment>;
+  ) => Promise<ActionResult<Payment>>;
   addRating: (
     raterId: number,
     ratedUserId: number,
@@ -127,16 +285,18 @@ interface RedigoContextValue extends RedigoStoreState {
     skillScore: number,
     sportsmanshipScore: number,
     notes?: string,
-  ) => ActionResult<LevelRating>;
+  ) => Promise<ActionResult<LevelRating>>;
   registerPlayer: (
     eventId: number,
     playerId: number,
-  ) => ActionResult<Registration>;
+  ) => Promise<ActionResult<Registration>>;
   verifyPayment: (
     paymentId: number,
     status: 'verified' | 'rejected',
-  ) => ActionResult<Payment>;
-  createEvent: (payload: CreateEventPayload) => ActionResult<RedigoEvent>;
+  ) => Promise<ActionResult<Payment>>;
+  createEvent: (
+    payload: CreateEventPayload,
+  ) => Promise<ActionResult<RedigoEvent>>;
   updateEventStatus: (
     eventId: number,
     status: EventStatus,
@@ -180,6 +340,188 @@ const RedigoContext = createContext<RedigoContextValue | null>(null);
 
 export function RedigoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<RedigoStoreState>(() => loadStoreState());
+  const [apiEventListings, setApiEventListings] = useState<
+    EventListingView[] | null
+  >(null);
+  const [apiRankings, setApiRankings] = useState<
+    PlayerRatingSummaryView[] | null
+  >(null);
+  const [apiMyPaymentStatuses, setApiMyPaymentStatuses] = useState<
+    PaymentStatusView[] | null
+  >(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshEvents = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [eventsRes, courtsRes, rankingsRes] = await Promise.allSettled([
+        api.get<unknown>('/api/events'),
+        api.get<ApiCourtsResponse>('/api/courts'),
+        api.get<ApiRankingRow[]>('/api/rankings'),
+      ]);
+
+      if (eventsRes.status === 'fulfilled') {
+        const rows = extractEventListingRows(eventsRes.value);
+        if (rows) {
+          setApiEventListings(rows.map(mapApiEventListingRow));
+          setError(null);
+        } else {
+          setApiEventListings(null);
+          setError('Format response /api/events tidak sesuai.');
+        }
+      } else {
+        setApiEventListings(null);
+        const err = eventsRes.reason;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengambil daftar event dari server.',
+        );
+      }
+
+      if (courtsRes.status === 'fulfilled' && Array.isArray(courtsRes.value?.courts)) {
+        const mappedCourts: Court[] = courtsRes.value.courts.map((c) => ({
+          court_id: Number(c.court_id),
+          gor_id: Number(c.gor_id),
+          court_number: c.court_number,
+          floor_type: c.floor_type,
+          hourly_price: Number(c.hourly_price),
+          is_active: true,
+        }));
+        if (mappedCourts.length > 0) {
+          setState((prev) => ({
+            ...prev,
+            courts: mappedCourts,
+          }));
+        }
+      }
+
+      if (rankingsRes.status === 'fulfilled' && Array.isArray(rankingsRes.value)) {
+        setApiRankings(rankingsRes.value.map(mapApiRankingRow));
+      } else {
+        setApiRankings(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const refreshAuthenticatedData = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setApiMyPaymentStatuses(null);
+      return;
+    }
+
+    try {
+      const myRegs = await api.get<ApiMyRegistrationRow[]>('/api/registrations/my');
+      if (Array.isArray(myRegs)) {
+        const mappedStatuses: PaymentStatusView[] = myRegs.map((row) => ({
+          registration_id: Number(row.registration_id),
+          event_id: Number(row.event_id),
+          player_id: Number(row.player_id),
+          title: row.title,
+          player_name: '',
+          amount_due: Number(row.amount_due),
+          total_verified: Number(row.total_verified),
+          pending_amount: Number(row.pending_amount),
+          remaining_due: Number(row.remaining_due),
+          payment_state: row.payment_state,
+        }));
+        setApiMyPaymentStatuses(mappedStatuses);
+
+        setState((prev) => {
+          const existingRegIds = new Set(
+            prev.registrations.map((r) => r.registration_id),
+          );
+          const existingSplitRegIds = new Set(
+            prev.costSplits.map((s) => s.registration_id),
+          );
+          const mergedRegs = [...prev.registrations];
+          const mergedSplits = [...prev.costSplits];
+
+          for (const r of myRegs) {
+            const regId = Number(r.registration_id);
+            const nextReg: Registration = {
+              registration_id: regId,
+              event_id: Number(r.event_id),
+              player_id: Number(r.player_id),
+              registration_date: r.registration_date,
+              registration_status: r.registration_status,
+            };
+            if (existingRegIds.has(regId)) {
+              const idx = mergedRegs.findIndex((x) => x.registration_id === regId);
+              if (idx >= 0) mergedRegs[idx] = nextReg;
+            } else {
+              mergedRegs.push(nextReg);
+            }
+
+            if (!existingSplitRegIds.has(regId)) {
+              mergedSplits.push({
+                split_id: Number(r.split_id || regId),
+                registration_id: regId,
+                amount_due: Number(r.amount_due),
+                created_at: r.split_created_at || r.registration_date,
+              });
+            }
+          }
+
+          return {
+            ...prev,
+            registrations: mergedRegs,
+            costSplits: mergedSplits,
+          };
+        });
+      }
+    } catch {
+      // Ignore if backend is offline or unauthenticated
+    }
+
+    // Also pull pending payments if the logged-in user is Host/Admin
+    try {
+      const pendingRows = await api.get<ApiPendingPaymentRow[]>(
+        '/api/payments/pending',
+      );
+      if (Array.isArray(pendingRows)) {
+        setState((prev) => {
+          const mergedPayments = [...prev.payments];
+          for (const row of pendingRows) {
+            const pid = Number(row.payment_id);
+            const mapped: Payment = {
+              payment_id: pid,
+              registration_id: Number(row.registration_id),
+              amount_paid: Number(row.amount_paid),
+              payment_method: row.payment_method,
+              payment_status: row.payment_status,
+              payment_date: row.payment_date,
+            };
+            const idx = mergedPayments.findIndex((p) => p.payment_id === pid);
+            if (idx >= 0) mergedPayments[idx] = mapped;
+            else mergedPayments.push(mapped);
+          }
+          return { ...prev, payments: mergedPayments };
+        });
+      }
+    } catch {
+      // Non-host users receive 403 or backend may be offline — ignore silently
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshEvents();
+    void refreshAuthenticatedData();
+  }, [refreshEvents, refreshAuthenticatedData]);
+
+  useEffect(() => {
+    const onAuthChanged = () => {
+      void refreshAuthenticatedData();
+    };
+    window.addEventListener('redigo:auth-changed', onAuthChanged);
+    return () => {
+      window.removeEventListener('redigo:auth-changed', onAuthChanged);
+    };
+  }, [refreshAuthenticatedData]);
 
   useEffect(() => {
     try {
@@ -245,8 +587,29 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         payment_state: totalVerified >= split.amount_due ? 'Lunas' : 'Belum lunas',
       });
     }
+
+    // Merge authenticated user's live payment statuses from PostgreSQL when available
+    if (apiMyPaymentStatuses && apiMyPaymentStatuses.length > 0) {
+      const byRegId = new Map(rows.map((r) => [r.registration_id, r]));
+      for (const apiRow of apiMyPaymentStatuses) {
+        const existing = byRegId.get(apiRow.registration_id);
+        byRegId.set(apiRow.registration_id, {
+          ...apiRow,
+          player_name: existing?.player_name || apiRow.player_name || 'Pemain',
+        });
+      }
+      return Array.from(byRegId.values());
+    }
+
     return rows;
-  }, [state.costSplits, state.events, state.payments, state.registrations, state.users]);
+  }, [
+    apiMyPaymentStatuses,
+    state.costSplits,
+    state.events,
+    state.payments,
+    state.registrations,
+    state.users,
+  ]);
 
   // v_event_cost_recap
   const getEventCostRecap = useCallback((): EventCostRecapView[] => {
@@ -271,8 +634,12 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     });
   }, [getPaymentStatus, state.events]);
 
-  // v_player_rating_summary
+  // v_player_rating_summary (uses PostgreSQL GET /api/rankings when available)
   const getPlayerRatingSummary = useCallback((): PlayerRatingSummaryView[] => {
+    if (apiRankings !== null) {
+      return apiRankings;
+    }
+
     const grouped = new Map<number, LevelRating[]>();
     for (const lr of state.levelRatings) {
       const list = grouped.get(lr.rated_user_id) ?? [];
@@ -305,10 +672,14 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       });
     }
     return result.sort((a, b) => b.avg_skill - a.avg_skill);
-  }, [state.levelRatings, state.users]);
+  }, [apiRankings, state.levelRatings, state.users]);
 
-  // v_event_listing
+  // v_event_listing (uses PostgreSQL GET /api/events when available, falls back cleanly to mock state)
   const getEventListing = useCallback((): EventListingView[] => {
+    if (apiEventListings !== null) {
+      return apiEventListings;
+    }
+
     const quotas = getEventQuota();
     const listings: EventListingView[] = [];
 
@@ -351,6 +722,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     }
     return listings;
   }, [
+    apiEventListings,
     getEventQuota,
     state.courtSchedules,
     state.events,
@@ -398,13 +770,42 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     [state.courtSchedules, state.courts, state.events, state.gors],
   );
 
-  // Simulated payment submission (inserts into payments with status 'pending')
+  // POST /api/payments (inserts into payments with status 'pending'; trigger enforces tournament rules)
   const submitPayment = useCallback(
-    (
+    async (
       registrationId: number,
       amountPaid: number,
       paymentMethod: PaymentMethod,
-    ): ActionResult<Payment> => {
+    ): Promise<ActionResult<Payment>> => {
+      if (getAuthToken()) {
+        try {
+          const res = await api.post<{ payment: Payment }>('/api/payments', {
+            registration_id: registrationId,
+            amount_paid: amountPaid,
+            payment_method: paymentMethod,
+          });
+          const created: Payment = {
+            payment_id: Number(res.payment.payment_id),
+            registration_id: Number(res.payment.registration_id),
+            amount_paid: Number(res.payment.amount_paid),
+            payment_method: res.payment.payment_method,
+            payment_status: res.payment.payment_status,
+            payment_date: res.payment.payment_date,
+          };
+          setState((prev) => ({
+            ...prev,
+            payments: [...prev.payments, created],
+          }));
+          void refreshAuthenticatedData();
+          return { ok: true, data: created };
+        } catch (err) {
+          if (err instanceof ApiError && err.status > 0) {
+            return { ok: false, error: err.message };
+          }
+          // Fall through to local mock when backend is offline
+        }
+      }
+
       const reg = state.registrations.find(
         (r) =>
           r.registration_id === registrationId &&
@@ -463,19 +864,64 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, data: newPayment };
     },
-    [state.costSplits, state.payments, state.registrations],
+    [refreshAuthenticatedData, state.costSplits, state.payments, state.registrations],
   );
 
-  // sp_add_rating
+  // POST /api/ratings -> CALL sp_add_rating(...)
   const addRating = useCallback(
-    (
+    async (
       raterId: number,
       ratedUserId: number,
       eventId: number,
       skillScore: number,
       sportsmanshipScore: number,
       notes?: string,
-    ): ActionResult<LevelRating> => {
+    ): Promise<ActionResult<LevelRating>> => {
+      if (getAuthToken()) {
+        try {
+          const res = await api.post<{ rating?: LevelRating }>('/api/ratings', {
+            rated_user_id: ratedUserId,
+            event_id: eventId,
+            skill_score: skillScore,
+            sportsmanship_score: sportsmanshipScore,
+            notes: notes?.trim() ? notes.trim() : null,
+          });
+          const created: LevelRating = res.rating
+            ? {
+                rating_id: Number(res.rating.rating_id),
+                rater_id: Number(res.rating.rater_id),
+                rated_user_id: Number(res.rating.rated_user_id),
+                event_id: Number(res.rating.event_id),
+                skill_score: Number(res.rating.skill_score),
+                sportsmanship_score: Number(res.rating.sportsmanship_score),
+                notes: res.rating.notes ?? null,
+                created_at: res.rating.created_at,
+              }
+            : {
+                rating_id: Date.now(),
+                rater_id: raterId,
+                rated_user_id: ratedUserId,
+                event_id: eventId,
+                skill_score: skillScore,
+                sportsmanship_score: sportsmanshipScore,
+                notes: notes?.trim() ? notes.trim() : null,
+                created_at: new Date().toISOString(),
+              };
+
+          setState((prev) => ({
+            ...prev,
+            levelRatings: [...prev.levelRatings, created],
+          }));
+          void refreshEvents();
+          return { ok: true, data: created };
+        } catch (err) {
+          if (err instanceof ApiError && err.status > 0) {
+            return { ok: false, error: err.message };
+          }
+          // Fall through to local mock when backend is offline
+        }
+      }
+
       if (raterId === ratedUserId) {
         return { ok: false, error: 'Tidak boleh menilai diri sendiri.' };
       }
@@ -554,12 +1000,59 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, data: newRating };
     },
-    [state.events, state.levelRatings, state.registrations],
+    [refreshEvents, state.events, state.levelRatings, state.registrations],
   );
 
-  // sp_register_player
+  // POST /api/registrations -> CALL sp_register_player($1, $2)
   const registerPlayer = useCallback(
-    (eventId: number, playerId: number): ActionResult<Registration> => {
+    async (
+      eventId: number,
+      playerId: number,
+    ): Promise<ActionResult<Registration>> => {
+      if (getAuthToken()) {
+        try {
+          const res = await api.post<{
+            registration?: Registration & {
+              split_id?: number;
+              amount_due?: number;
+              split_created_at?: string;
+            };
+          }>('/api/registrations', { event_id: eventId });
+
+          if (res.registration) {
+            const reg: Registration = {
+              registration_id: Number(res.registration.registration_id),
+              event_id: Number(res.registration.event_id),
+              player_id: Number(res.registration.player_id),
+              registration_date: res.registration.registration_date,
+              registration_status: res.registration.registration_status,
+            };
+            const split: CostSplit = {
+              split_id: Number(
+                res.registration.split_id || res.registration.registration_id,
+              ),
+              registration_id: reg.registration_id,
+              amount_due: Number(res.registration.amount_due ?? 0),
+              created_at:
+                res.registration.split_created_at || reg.registration_date,
+            };
+            setState((prev) => ({
+              ...prev,
+              registrations: [...prev.registrations, reg],
+              costSplits: [...prev.costSplits, split],
+            }));
+            void refreshEvents();
+            void refreshAuthenticatedData();
+            return { ok: true, data: reg };
+          }
+        } catch (err) {
+          if (err instanceof ApiError && err.status > 0) {
+            return { ok: false, error: err.message };
+          }
+          // Fall through to local mock when backend is offline
+        }
+      }
+
       const ev = state.events.find((e) => e.event_id === eventId);
       if (!ev || ev.status !== 'open') {
         return {
@@ -628,15 +1121,57 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, data: newReg };
     },
-    [state.costSplits, state.events, state.registrations],
+    [
+      refreshAuthenticatedData,
+      refreshEvents,
+      state.costSplits,
+      state.events,
+      state.registrations,
+    ],
   );
 
-  // sp_verify_payment
+  // PATCH /api/payments/:id/verify or /reject -> CALL sp_verify_payment($1)
   const verifyPayment = useCallback(
-    (
+    async (
       paymentId: number,
       status: 'verified' | 'rejected',
-    ): ActionResult<Payment> => {
+    ): Promise<ActionResult<Payment>> => {
+      if (getAuthToken()) {
+        try {
+          const endpoint =
+            status === 'verified'
+              ? `/api/payments/${paymentId}/verify`
+              : `/api/payments/${paymentId}/reject`;
+          const res = await api.patch<{ payment?: Payment }>(endpoint);
+          const updated: Payment | undefined = res.payment
+            ? {
+                payment_id: Number(res.payment.payment_id),
+                registration_id: Number(res.payment.registration_id),
+                amount_paid: Number(res.payment.amount_paid),
+                payment_method: res.payment.payment_method,
+                payment_status: res.payment.payment_status,
+                payment_date: res.payment.payment_date,
+              }
+            : undefined;
+
+          if (updated) {
+            setState((prev) => ({
+              ...prev,
+              payments: prev.payments.map((p) =>
+                p.payment_id === paymentId ? updated : p,
+              ),
+            }));
+          }
+          void refreshAuthenticatedData();
+          return { ok: true, data: updated };
+        } catch (err) {
+          if (err instanceof ApiError && err.status > 0) {
+            return { ok: false, error: err.message };
+          }
+          // Fall through to local mock when backend is offline
+        }
+      }
+
       const target = state.payments.find(
         (p) => p.payment_id === paymentId && p.payment_status === 'pending',
       );
@@ -707,12 +1242,85 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       }));
       return { ok: true, data: rejectedPayment };
     },
-    [state.costSplits, state.payments],
+    [refreshAuthenticatedData, state.costSplits, state.payments],
   );
 
-  // sp_create_sparring_event / sp_create_tournament_event + trg_slot_no_overlap
+  // POST /api/events/sparring or /api/events/tournament
   const createEvent = useCallback(
-    (payload: CreateEventPayload): ActionResult<RedigoEvent> => {
+    async (payload: CreateEventPayload): Promise<ActionResult<RedigoEvent>> => {
+      if (getAuthToken()) {
+        try {
+          const endpoint =
+            payload.event_type === 'tournament'
+              ? '/api/events/tournament'
+              : '/api/events/sparring';
+
+          const body =
+            payload.event_type === 'tournament'
+              ? {
+                  gor_id: payload.gor_id,
+                  court_id: payload.court_id,
+                  date: payload.date,
+                  start_time: payload.start_time,
+                  end_time: payload.end_time,
+                  title: payload.title,
+                  description: payload.description,
+                  rules: payload.rules,
+                  max_participants: payload.max_participants,
+                  category: payload.category,
+                  bracket_type: payload.bracket_type,
+                  registration_fee: payload.registration_fee,
+                  prize_pool: payload.prize_pool,
+                }
+              : {
+                  gor_id: payload.gor_id,
+                  court_id: payload.court_id,
+                  date: payload.date,
+                  start_time: payload.start_time,
+                  end_time: payload.end_time,
+                  title: payload.title,
+                  description: payload.description,
+                  rules: payload.rules,
+                  max_participants: payload.max_participants,
+                  match_format: payload.match_format,
+                  target_skill_level: payload.target_skill_level,
+                  rally_point_system: payload.rally_point_system,
+                  court_fee: payload.court_fee,
+                  shuttlecock_fee: payload.shuttlecock_fee,
+                  other_fee: payload.other_fee,
+                };
+
+          const res = await api.post<{ event?: RedigoEvent }>(endpoint, body);
+          void refreshEvents();
+          if (res.event) {
+            const createdEv: RedigoEvent = {
+              ...res.event,
+              event_id: Number(res.event.event_id),
+              host_id: Number(res.event.host_id),
+              gor_id: Number(res.event.gor_id),
+              max_participants: Number(res.event.max_participants),
+              court_fee: Number(res.event.court_fee ?? 0),
+              shuttlecock_fee: Number(res.event.shuttlecock_fee ?? 0),
+              other_fee: Number(res.event.other_fee ?? 0),
+              registration_fee:
+                res.event.registration_fee !== undefined
+                  ? Number(res.event.registration_fee)
+                  : payload.registration_fee,
+            };
+            setState((prev) => ({
+              ...prev,
+              events: [...prev.events, createdEv],
+            }));
+            return { ok: true, data: createdEv };
+          }
+        } catch (err) {
+          if (err instanceof ApiError && err.status > 0) {
+            return { ok: false, error: err.message };
+          }
+          // Fall through to local mock when backend is offline
+        }
+      }
+
       const roleIds = state.userRoles
         .filter((ur) => ur.user_id === payload.host_id)
         .map((ur) => ur.role_id);
@@ -1280,6 +1888,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RedigoContextValue>(
     () => ({
       ...state,
+      loading,
+      error,
+      refreshEvents,
       getEventQuota,
       getPaymentStatus,
       getEventCostRecap,
@@ -1304,6 +1915,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     }),
     [
       state,
+      loading,
+      error,
+      refreshEvents,
       getEventQuota,
       getPaymentStatus,
       getEventCostRecap,

@@ -7,12 +7,36 @@ import {
   type ReactNode,
 } from 'react';
 import { ROLE_LABELS } from '../data/mock';
+import {
+  ApiError,
+  api,
+  clearAuthToken,
+  getAuthToken,
+  setAuthToken,
+} from '../lib/api';
 import type { AuthSession, RoleName } from '../types/redigo';
 import { useRedigo } from './RedigoContext';
 
 const SESSION_STORAGE_KEY = 'redigo_mock_session';
 
 const ROLE_PRIORITY: RoleName[] = ['admin', 'gor_manager', 'host', 'player'];
+
+interface ApiAuthUser {
+  user_id: number;
+  name: string;
+  email: string;
+  phone_number?: string;
+  roles: RoleName[];
+}
+
+interface ApiAuthResponse {
+  token: string;
+  user: ApiAuthUser;
+}
+
+interface ApiMeResponse {
+  user: ApiAuthUser;
+}
 
 interface LoginResult {
   ok: boolean;
@@ -24,12 +48,12 @@ interface AuthContextValue {
   session: AuthSession | null;
   wasLoggedOut: boolean;
   clearLoggedOutFlag: () => void;
-  loginByEmail: (email: string, password: string) => LoginResult;
+  loginByEmail: (email: string, password: string) => Promise<LoginResult>;
   registerAndLogin: (payload: {
     name: string;
     email: string;
     password: string;
-  }) => LoginResult;
+  }) => Promise<LoginResult>;
   loginWithRole: (email: string, role: RoleName) => LoginResult;
   switchActiveRole: (role: RoleName) => boolean;
   switchDemoUser: (
@@ -68,6 +92,10 @@ function resolveDefaultRole(roles: RoleName[]): RoleName {
   return roles[0] ?? 'player';
 }
 
+function notifyAuthChanged(): void {
+  window.dispatchEvent(new Event('redigo:auth-changed'));
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { users, roles: allRoles, userRoles, registerAccount } = useRedigo();
   const [session, setSession] = useState<AuthSession | null>(() =>
@@ -82,6 +110,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
     }
   }, [session]);
+
+  // Restore / validate session from GET /api/auth/me when a JWT token exists
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.get<ApiMeResponse>('/api/auth/me');
+        if (cancelled || !res?.user) return;
+        const apiRoles: RoleName[] =
+          Array.isArray(res.user.roles) && res.user.roles.length > 0
+            ? res.user.roles
+            : ['player'];
+        setSession((prev) => {
+          const preferred =
+            prev && apiRoles.includes(prev.active_role)
+              ? prev.active_role
+              : resolveDefaultRole(apiRoles);
+          return {
+            user_id: Number(res.user.user_id),
+            name: res.user.name,
+            email: res.user.email,
+            active_role: preferred,
+            roles: apiRoles,
+          };
+        });
+        notifyAuthChanged();
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          clearAuthToken();
+          setSession(null);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const clearLoggedOutFlag = useCallback(() => {
     setWasLoggedOut(false);
@@ -100,66 +170,126 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const loginByEmail = useCallback(
-    (email: string, password: string): LoginResult => {
+    async (email: string, password: string): Promise<LoginResult> => {
       const normalized = email.trim().toLowerCase();
       if (!normalized) {
         return { ok: false, error: 'Masukkan alamat email terlebih dahulu.' };
       }
-
-      // TODO: Verifikasi hash password menggunakan bcrypt pada backend API
       if (!password.trim()) {
         return { ok: false, error: 'Masukkan password terlebih dahulu.' };
       }
 
-      const user = users.find((u) => u.email.toLowerCase() === normalized);
-      if (!user) {
-        return {
-          ok: false,
-          error:
-            'Email tidak ditemukan. Periksa kembali alamat email yang terdaftar.',
+      try {
+        const res = await api.post<ApiAuthResponse>('/api/auth/login', {
+          email: normalized,
+          password,
+        });
+        const ownedRoles: RoleName[] =
+          Array.isArray(res.user.roles) && res.user.roles.length > 0
+            ? res.user.roles
+            : ['player'];
+        const nextSession: AuthSession = {
+          user_id: Number(res.user.user_id),
+          name: res.user.name,
+          email: res.user.email,
+          active_role: resolveDefaultRole(ownedRoles),
+          roles: ownedRoles,
         };
-      }
+        setAuthToken(res.token);
+        setWasLoggedOut(false);
+        setSession(nextSession);
+        notifyAuthChanged();
+        return { ok: true, session: nextSession };
+      } catch (err) {
+        // Return real backend HTTP error (400/401/403)
+        if (err instanceof ApiError && err.status > 0) {
+          return { ok: false, error: err.message };
+        }
 
-      const ownedRoles = getRolesForUser(user.user_id);
-      if (ownedRoles.length === 0) {
-        return {
-          ok: false,
-          error: 'Akun ini belum memiliki peran aktif di sistem.',
+        // Graceful fallback to local mock auth when backend is offline
+        const user = users.find((u) => u.email.toLowerCase() === normalized);
+        if (!user) {
+          return {
+            ok: false,
+            error:
+              'Email tidak ditemukan. Periksa kembali alamat email yang terdaftar.',
+          };
+        }
+
+        const ownedRoles = getRolesForUser(user.user_id);
+        if (ownedRoles.length === 0) {
+          return {
+            ok: false,
+            error: 'Akun ini belum memiliki peran aktif di sistem.',
+          };
+        }
+
+        const activeRole = resolveDefaultRole(ownedRoles);
+        const nextSession: AuthSession = {
+          user_id: user.user_id,
+          name: user.name,
+          email: user.email,
+          active_role: activeRole,
+          roles: ownedRoles,
         };
+        setWasLoggedOut(false);
+        setSession(nextSession);
+        return { ok: true, session: nextSession };
       }
-
-      const activeRole = resolveDefaultRole(ownedRoles);
-      const nextSession: AuthSession = {
-        user_id: user.user_id,
-        name: user.name,
-        email: user.email,
-        active_role: activeRole,
-        roles: ownedRoles,
-      };
-      setWasLoggedOut(false);
-      setSession(nextSession);
-      return { ok: true, session: nextSession };
     },
     [getRolesForUser, users],
   );
 
   const registerAndLogin = useCallback(
-    (payload: { name: string; email: string; password: string }): LoginResult => {
-      const res = registerAccount(payload);
-      if (!res.ok || !res.data) {
-        return { ok: false, error: res.error ?? 'Gagal membuat akun baru.' };
-      }
+    async (payload: {
+      name: string;
+      email: string;
+      password: string;
+    }): Promise<LoginResult> => {
+      try {
+        const res = await api.post<ApiAuthResponse>('/api/auth/register', {
+          name: payload.name,
+          email: payload.email,
+          password: payload.password,
+        });
+        const ownedRoles: RoleName[] =
+          Array.isArray(res.user.roles) && res.user.roles.length > 0
+            ? res.user.roles
+            : ['player'];
+        const nextSession: AuthSession = {
+          user_id: Number(res.user.user_id),
+          name: res.user.name,
+          email: res.user.email,
+          active_role: resolveDefaultRole(ownedRoles),
+          roles: ownedRoles,
+        };
+        setAuthToken(res.token);
+        setWasLoggedOut(false);
+        setSession(nextSession);
+        notifyAuthChanged();
+        return { ok: true, session: nextSession };
+      } catch (err) {
+        if (err instanceof ApiError && err.status > 0) {
+          return { ok: false, error: err.message };
+        }
 
-      const nextSession: AuthSession = {
-        user_id: res.data.user_id,
-        name: res.data.name,
-        email: res.data.email,
-        active_role: 'player',
-        roles: ['player'],
-      };
-      setWasLoggedOut(false);
-      setSession(nextSession);
-      return { ok: true, session: nextSession };
+        // Fallback to local mock register when backend is offline
+        const res = registerAccount(payload);
+        if (!res.ok || !res.data) {
+          return { ok: false, error: res.error ?? 'Gagal membuat akun baru.' };
+        }
+
+        const nextSession: AuthSession = {
+          user_id: res.data.user_id,
+          name: res.data.name,
+          email: res.data.email,
+          active_role: 'player',
+          roles: ['player'],
+        };
+        setWasLoggedOut(false);
+        setSession(nextSession);
+        return { ok: true, session: nextSession };
+      }
     },
     [registerAccount],
   );
@@ -235,8 +365,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    clearAuthToken();
     setWasLoggedOut(true);
     setSession(null);
+    notifyAuthChanged();
   }, []);
 
   return (

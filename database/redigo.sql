@@ -237,16 +237,6 @@ INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
  (2, 1, 'Sparring Sabtu Malam', 'sparring', 'Sparring ganda campuran level menengah',
   'Bawa raket sendiri, kok disediakan', 4, 100000, 40000, 0, 'completed', '2026-11-01 10:00:00'),
  (2, 1, 'Platinum Cup Pemula', 'tournament', 'Turnamen ganda putra untuk pemula',
-  'Hanya pemain level pemula', 16, 0, 0, 0, 'open', '2026-11-10 11:00:00');
-
-INSERT INTO tournament_details (event_id, category, bracket_type, registration_fee, prize_pool) VALUES
- (2, 'Ganda Putra Pemula', 'single_elimination', 25000, 1000000);
-
-INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
-                    max_participants, court_fee, shuttlecock_fee, other_fee, status, created_at) VALUES
- (2, 1, 'Sparring Sabtu Malam', 'sparring', 'Sparring ganda campuran level menengah',
-  'Bawa raket sendiri, kok disediakan', 4, 100000, 40000, 0, 'completed', '2026-11-01 10:00:00'),
- (2, 1, 'Platinum Cup Pemula', 'tournament', 'Turnamen ganda putra untuk pemula',
   'Hanya pemain level pemula', 16, 0, 0, 0, 'open', '2026-11-10 11:00:00'),
   (2, 1, 'Malang Mixed Open Series', 'tournament', 'Turnamen ganda campuran terbuka se-Malang',
   'Format gugur tunggal, wajib hadir 30 menit sebelum jadwal', 12, 0, 0, 0, 'open', '2026-11-15 10:00:00');
@@ -320,18 +310,6 @@ FROM (
     WHERE r.registration_status <> 'cancelled'
     GROUP BY r.registration_id, e.event_id, e.title, u.name, s.amount_due
 ) t;
-
--- Rekap biaya dan pembayaran per kegiatan
-CREATE VIEW v_event_cost_recap AS
-SELECT e.event_id, e.title,
-       e.court_fee + e.shuttlecock_fee + e.other_fee AS total_cost,
-       COUNT(ps.registration_id) AS total_participants,
-       COALESCE(SUM(ps.amount_due), 0)     AS total_billed,
-       COALESCE(SUM(ps.total_verified), 0) AS total_collected,
-       COALESCE(SUM(ps.remaining_due), 0)  AS total_outstanding
-FROM events e
-LEFT JOIN v_payment_status ps ON ps.event_id = e.event_id
-GROUP BY e.event_id, e.title, e.court_fee, e.shuttlecock_fee, e.other_fee;
 
 -- Riwayat pemakaian lapangan
 CREATE VIEW v_court_usage_history AS

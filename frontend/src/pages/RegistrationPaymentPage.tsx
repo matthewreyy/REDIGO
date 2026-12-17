@@ -318,7 +318,10 @@ export function RegistrationPaymentPage() {
     parsedAmount > uncoveredDue;
 
   // Actually records payment with status 'pending' and moves to confirmation view
-  const recordPaymentAndConfirm = (amount: number, method: PaymentMethod) => {
+  const recordPaymentAndConfirm = async (
+    amount: number,
+    method: PaymentMethod,
+  ) => {
     if (!session || !targetEvent) return;
 
     const receipt: SubmittedReceipt = {
@@ -328,14 +331,18 @@ export function RegistrationPaymentPage() {
     };
 
     if (isEventMode) {
-      const regRes = registerPlayer(targetEvent.event_id, session.user_id);
+      const regRes = await registerPlayer(targetEvent.event_id, session.user_id);
       if (!regRes.ok || !regRes.data) {
         setPendingInstruction(null);
         setErrorMessage(regRes.error ?? 'Gagal mendaftar ke kegiatan.');
         return;
       }
 
-      const payRes = submitPayment(regRes.data.registration_id, amount, method);
+      const payRes = await submitPayment(
+        regRes.data.registration_id,
+        amount,
+        method,
+      );
       if (!payRes.ok) {
         setPendingInstruction(null);
         setErrorMessage(
@@ -359,7 +366,7 @@ export function RegistrationPaymentPage() {
       return;
     }
 
-    const payRes = submitPayment(
+    const payRes = await submitPayment(
       activeRegistration.registration_id,
       amount,
       method,
