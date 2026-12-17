@@ -104,12 +104,13 @@ const BADGE_MAP: Record<StatusValue, BadgeSpec> = {
   // Court schedule status
   available: {
     label: 'Available',
-    className: 'bg-[#EEF6F1] text-[#006633]',
-    dotClass: 'bg-[#007A3D]',
+    className: 'bg-zinc-100 text-zinc-700',
+    dotClass: 'bg-zinc-400',
   },
   booked: {
     label: 'Booked',
-    className: 'bg-zinc-900 text-white',
+    className: 'bg-[#EEF6F1] text-[#006633]',
+    dotClass: 'bg-[#007A3D]',
   },
   maintenance: {
     label: 'Maintenance',

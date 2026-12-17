@@ -69,6 +69,7 @@ export interface Court {
   court_number: string;
   floor_type: string | null;
   hourly_price: number;
+  is_active?: boolean;
 }
 
 export interface RedigoEvent {
@@ -203,6 +204,38 @@ export interface PlayerRatingSummaryView {
   avg_skill: number;
   avg_sportsmanship: number;
   suggested_level: SuggestedLevel;
+}
+
+export interface CourtUsageHistoryView {
+  schedule_id: number;
+  gor_id: number;
+  gor_name: string;
+  court_id: number;
+  court_number: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  status: CourtScheduleStatus;
+  event_id: number | null;
+  event_title: string | null;
+  event_type: EventType | null;
+}
+
+export interface CourtPayload {
+  gor_id: number;
+  court_number: string;
+  floor_type: string;
+  hourly_price: number;
+  is_active?: boolean;
+}
+
+export interface CourtSchedulePayload {
+  court_id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  status: CourtScheduleStatus;
+  event_id?: number | null;
 }
 
 export interface ActionResult<T = void> {

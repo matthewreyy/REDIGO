@@ -29,6 +29,7 @@ interface AuthContextValue {
     userId: number,
     preferredRole?: RoleName,
   ) => AuthSession | null;
+  syncSessionName: (name: string) => void;
   logout: () => void;
 }
 
@@ -195,6 +196,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [getRolesForUser, users],
   );
 
+  const syncSessionName = useCallback((name: string) => {
+    setSession((prev) => (prev ? { ...prev, name } : prev));
+  }, []);
+
   const logout = useCallback(() => {
     setSession(null);
   }, []);
@@ -207,6 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithRole,
         switchActiveRole,
         switchDemoUser,
+        syncSessionName,
         logout,
       }}
     >

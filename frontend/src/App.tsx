@@ -3,15 +3,15 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RedigoProvider } from './context/RedigoContext';
 import { ROLE_ROUTES } from './data/mock';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { FindEventsPage } from './pages/FindEventsPage';
+import { GorManagementPage } from './pages/GorManagementPage';
+import { HostDashboardPage } from './pages/HostDashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyActivitiesPage } from './pages/MyActivitiesPage';
-import {
-  PlayerPlaceholderPage,
-  RoleWorkspacePlaceholderPage,
-} from './pages/PlaceholderPages';
 import { PlayerHomePage } from './pages/PlayerHomePage';
 import { PlayerRankingsPage } from './pages/PlayerRankingsPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { RegistrationPaymentPage } from './pages/RegistrationPaymentPage';
 import type { RoleName } from './types/redigo';
 
@@ -86,10 +86,7 @@ export function App() {
               path="/player/profile"
               element={
                 <ProtectedRoleRoute role="player">
-                  <PlayerPlaceholderPage
-                    title="Profile"
-                    subtitle="Identitas akun, level pemain, dan riwayat rating dari rekan main."
-                  />
+                  <ProfilePage />
                 </ProtectedRoleRoute>
               }
             />
@@ -115,7 +112,7 @@ export function App() {
               path="/host"
               element={
                 <ProtectedRoleRoute role="host">
-                  <RoleWorkspacePlaceholderPage role="host" />
+                  <HostDashboardPage />
                 </ProtectedRoleRoute>
               }
             />
@@ -123,7 +120,7 @@ export function App() {
               path="/gor"
               element={
                 <ProtectedRoleRoute role="gor_manager">
-                  <RoleWorkspacePlaceholderPage role="gor_manager" />
+                  <GorManagementPage />
                 </ProtectedRoleRoute>
               }
             />
@@ -131,7 +128,7 @@ export function App() {
               path="/admin"
               element={
                 <ProtectedRoleRoute role="admin">
-                  <RoleWorkspacePlaceholderPage role="admin" />
+                  <AdminDashboardPage />
                 </ProtectedRoleRoute>
               }
             />

@@ -26,7 +26,11 @@ import type {
   ActionResult,
   CostSplit,
   Court,
+  CourtPayload,
   CourtSchedule,
+  CourtSchedulePayload,
+  CourtScheduleStatus,
+  CourtUsageHistoryView,
   CreateEventPayload,
   EventCostRecapView,
   EventListingView,
@@ -41,6 +45,7 @@ import type {
   RedigoEvent,
   Registration,
   Role,
+  RoleName,
   SparringDetail,
   SuggestedLevel,
   TournamentDetail,
@@ -108,6 +113,7 @@ interface RedigoContextValue extends RedigoStoreState {
   getEventCostRecap: () => EventCostRecapView[];
   getPlayerRatingSummary: () => PlayerRatingSummaryView[];
   getEventListing: () => EventListingView[];
+  getCourtUsageHistory: (gorId?: number) => CourtUsageHistoryView[];
   // Simulated SQL Stored Procedure Actions
   submitPayment: (
     registrationId: number,
@@ -135,6 +141,32 @@ interface RedigoContextValue extends RedigoStoreState {
     eventId: number,
     status: EventStatus,
   ) => ActionResult<RedigoEvent>;
+  addCourt: (payload: CourtPayload) => ActionResult<Court>;
+  updateCourt: (
+    courtId: number,
+    payload: Omit<CourtPayload, 'gor_id'>,
+  ) => ActionResult<Court>;
+  addCourtSchedule: (
+    payload: CourtSchedulePayload,
+  ) => ActionResult<CourtSchedule>;
+  updateScheduleStatus: (
+    scheduleId: number,
+    status: CourtScheduleStatus,
+  ) => ActionResult<CourtSchedule>;
+  toggleUserRole: (
+    userId: number,
+    roleName: RoleName,
+    actorUserId?: number,
+  ) => ActionResult<RoleName[]>;
+  setUserRoles: (
+    userId: number,
+    nextRoles: RoleName[],
+    actorUserId?: number,
+  ) => ActionResult<RoleName[]>;
+  updateUserProfile: (
+    userId: number,
+    payload: { name: string; phone_number: string },
+  ) => ActionResult<User>;
   resetDemoData: () => void;
 }
 
@@ -307,6 +339,46 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     state.gors,
     state.sparringDetails,
   ]);
+
+  // v_court_usage_history
+  const getCourtUsageHistory = useCallback(
+    (gorId?: number): CourtUsageHistoryView[] => {
+      const rows: CourtUsageHistoryView[] = [];
+      for (const cs of state.courtSchedules) {
+        const court = state.courts.find((c) => c.court_id === cs.court_id);
+        if (!court) continue;
+        if (gorId !== undefined && court.gor_id !== gorId) continue;
+        const gor = state.gors.find((g) => g.gor_id === court.gor_id);
+        if (!gor) continue;
+        const ev = cs.event_id
+          ? state.events.find((e) => e.event_id === cs.event_id)
+          : undefined;
+
+        rows.push({
+          schedule_id: cs.schedule_id,
+          gor_id: gor.gor_id,
+          gor_name: gor.gor_name,
+          court_id: court.court_id,
+          court_number: court.court_number,
+          date: cs.date,
+          start_time: cs.start_time,
+          end_time: cs.end_time,
+          status: cs.status,
+          event_id: ev?.event_id ?? null,
+          event_title: ev?.title ?? null,
+          event_type: ev?.event_type ?? null,
+        });
+      }
+      return rows.sort(
+        (a, b) =>
+          a.gor_id - b.gor_id ||
+          a.date.localeCompare(b.date) ||
+          a.start_time.localeCompare(b.start_time) ||
+          a.court_number.localeCompare(b.court_number),
+      );
+    },
+    [state.courtSchedules, state.courts, state.events, state.gors],
+  );
 
   // Simulated payment submission (inserts into payments with status 'pending')
   const submitPayment = useCallback(
@@ -816,6 +888,310 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     [state.events],
   );
 
+  // GOR: Add Court
+  const addCourt = useCallback(
+    (payload: CourtPayload): ActionResult<Court> => {
+      const number = payload.court_number.trim();
+      if (!number) {
+        return { ok: false, error: 'Nama / nomor lapangan wajib diisi.' };
+      }
+      if (!Number.isFinite(payload.hourly_price) || payload.hourly_price < 0) {
+        return { ok: false, error: 'Tarif per jam tidak boleh negatif.' };
+      }
+      const duplicate = state.courts.some(
+        (c) =>
+          c.gor_id === payload.gor_id &&
+          c.court_number.toLowerCase() === number.toLowerCase(),
+      );
+      if (duplicate) {
+        return {
+          ok: false,
+          error: `Lapangan "${number}" sudah terdaftar di GOR ini.`,
+        };
+      }
+
+      const nextId =
+        state.courts.reduce((max, c) => Math.max(max, c.court_id), 0) + 1;
+      const newCourt: Court = {
+        court_id: nextId,
+        gor_id: payload.gor_id,
+        court_number: number,
+        floor_type: payload.floor_type.trim() || 'Vinyl',
+        hourly_price: payload.hourly_price,
+        is_active: payload.is_active ?? true,
+      };
+      setState((prev) => ({ ...prev, courts: [...prev.courts, newCourt] }));
+      return { ok: true, data: newCourt };
+    },
+    [state.courts],
+  );
+
+  // GOR: Update Court
+  const updateCourt = useCallback(
+    (
+      courtId: number,
+      payload: Omit<CourtPayload, 'gor_id'>,
+    ): ActionResult<Court> => {
+      const existing = state.courts.find((c) => c.court_id === courtId);
+      if (!existing) {
+        return { ok: false, error: 'Lapangan tidak ditemukan.' };
+      }
+      const number = payload.court_number.trim();
+      if (!number) {
+        return { ok: false, error: 'Nama / nomor lapangan wajib diisi.' };
+      }
+      if (!Number.isFinite(payload.hourly_price) || payload.hourly_price < 0) {
+        return { ok: false, error: 'Tarif per jam tidak boleh negatif.' };
+      }
+      const duplicate = state.courts.some(
+        (c) =>
+          c.court_id !== courtId &&
+          c.gor_id === existing.gor_id &&
+          c.court_number.toLowerCase() === number.toLowerCase(),
+      );
+      if (duplicate) {
+        return {
+          ok: false,
+          error: `Lapangan "${number}" sudah digunakan di GOR ini.`,
+        };
+      }
+
+      const updated: Court = {
+        ...existing,
+        court_number: number,
+        floor_type: payload.floor_type.trim() || 'Vinyl',
+        hourly_price: payload.hourly_price,
+        is_active: payload.is_active ?? existing.is_active ?? true,
+      };
+      setState((prev) => ({
+        ...prev,
+        courts: prev.courts.map((c) => (c.court_id === courtId ? updated : c)),
+      }));
+      return { ok: true, data: updated };
+    },
+    [state.courts],
+  );
+
+  // GOR: Add Court Schedule (trg_slot_no_overlap)
+  const addCourtSchedule = useCallback(
+    (payload: CourtSchedulePayload): ActionResult<CourtSchedule> => {
+      const court = state.courts.find((c) => c.court_id === payload.court_id);
+      if (!court) {
+        return { ok: false, error: 'Lapangan tidak ditemukan.' };
+      }
+      if (!payload.date || !payload.start_time || !payload.end_time) {
+        return { ok: false, error: 'Tanggal dan rentang jam wajib diisi.' };
+      }
+      if (payload.end_time <= payload.start_time) {
+        return {
+          ok: false,
+          error: 'Jam selesai harus lebih besar daripada jam mulai.',
+        };
+      }
+      if (payload.event_id && payload.status !== 'booked') {
+        return {
+          ok: false,
+          error: 'Slot yang terhubung ke event harus berstatus booked.',
+        };
+      }
+
+      const conflict = state.courtSchedules.find(
+        (cs) =>
+          cs.court_id === payload.court_id &&
+          cs.date === payload.date &&
+          cs.start_time < payload.end_time &&
+          payload.start_time < cs.end_time,
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          error: `Slot bentrok pada Lapangan ${court.court_number} tanggal ${payload.date} (${conflict.start_time}–${conflict.end_time}, status: ${conflict.status}). Pilih rentang jam lain.`,
+        };
+      }
+
+      const nextId =
+        state.courtSchedules.reduce(
+          (max, cs) => Math.max(max, cs.schedule_id),
+          0,
+        ) + 1;
+      const newSlot: CourtSchedule = {
+        schedule_id: nextId,
+        court_id: payload.court_id,
+        event_id: payload.event_id ?? null,
+        date: payload.date,
+        start_time: payload.start_time,
+        end_time: payload.end_time,
+        status: payload.status,
+      };
+      setState((prev) => ({
+        ...prev,
+        courtSchedules: [...prev.courtSchedules, newSlot],
+      }));
+      return { ok: true, data: newSlot };
+    },
+    [state.courtSchedules, state.courts],
+  );
+
+  // GOR: Update Schedule Status
+  const updateScheduleStatus = useCallback(
+    (
+      scheduleId: number,
+      status: CourtScheduleStatus,
+    ): ActionResult<CourtSchedule> => {
+      const existing = state.courtSchedules.find(
+        (cs) => cs.schedule_id === scheduleId,
+      );
+      if (!existing) {
+        return { ok: false, error: 'Slot jadwal tidak ditemukan.' };
+      }
+      if (existing.event_id !== null && status !== 'booked') {
+        return {
+          ok: false,
+          error:
+            'Slot sedang dipakai oleh event aktif. Batalkan event terlebih dahulu jika ingin membebaskan slot.',
+        };
+      }
+      const updated: CourtSchedule = { ...existing, status };
+      setState((prev) => ({
+        ...prev,
+        courtSchedules: prev.courtSchedules.map((cs) =>
+          cs.schedule_id === scheduleId ? updated : cs,
+        ),
+      }));
+      return { ok: true, data: updated };
+    },
+    [state.courtSchedules],
+  );
+
+  // Admin: Toggle single user role
+  const toggleUserRole = useCallback(
+    (
+      userId: number,
+      roleName: RoleName,
+      actorUserId?: number,
+    ): ActionResult<RoleName[]> => {
+      const roleRow = state.roles.find((r) => r.role_name === roleName);
+      if (!roleRow) {
+        return { ok: false, error: 'Peran tidak ditemukan.' };
+      }
+
+      const currentRoleIds = state.userRoles
+        .filter((ur) => ur.user_id === userId)
+        .map((ur) => ur.role_id);
+      const hasRole = currentRoleIds.includes(roleRow.role_id);
+
+      if (hasRole) {
+        if (actorUserId === userId && roleName === 'admin') {
+          return {
+            ok: false,
+            error: 'Admin tidak dapat mencabut peran admin dari dirinya sendiri.',
+          };
+        }
+        if (currentRoleIds.length <= 1) {
+          return {
+            ok: false,
+            error: 'Setiap pengguna minimal harus memiliki 1 peran aktif.',
+          };
+        }
+        const nextUserRoles = state.userRoles.filter(
+          (ur) => !(ur.user_id === userId && ur.role_id === roleRow.role_id),
+        );
+        setState((prev) => ({ ...prev, userRoles: nextUserRoles }));
+        const nextNames = state.roles
+          .filter((r) =>
+            nextUserRoles
+              .filter((ur) => ur.user_id === userId)
+              .some((ur) => ur.role_id === r.role_id),
+          )
+          .map((r) => r.role_name);
+        return { ok: true, data: nextNames };
+      }
+
+      const nextUserRoles = [
+        ...state.userRoles,
+        { user_id: userId, role_id: roleRow.role_id },
+      ];
+      setState((prev) => ({ ...prev, userRoles: nextUserRoles }));
+      const nextNames = state.roles
+        .filter((r) =>
+          nextUserRoles
+            .filter((ur) => ur.user_id === userId)
+            .some((ur) => ur.role_id === r.role_id),
+        )
+        .map((r) => r.role_name);
+      return { ok: true, data: nextNames };
+    },
+    [state.roles, state.userRoles],
+  );
+
+  // Admin: Batch set user roles (used by Kelola Role modal)
+  const setUserRoles = useCallback(
+    (
+      userId: number,
+      nextRoles: RoleName[],
+      actorUserId?: number,
+    ): ActionResult<RoleName[]> => {
+      const uniqueRoles = Array.from(new Set(nextRoles));
+      if (uniqueRoles.length === 0) {
+        return {
+          ok: false,
+          error: 'Setiap pengguna minimal harus memiliki 1 peran aktif.',
+        };
+      }
+      if (actorUserId === userId && !uniqueRoles.includes('admin')) {
+        return {
+          ok: false,
+          error: 'Admin tidak dapat mencabut peran admin dari dirinya sendiri.',
+        };
+      }
+
+      const roleRows = state.roles.filter((r) =>
+        uniqueRoles.includes(r.role_name),
+      );
+      setState((prev) => ({
+        ...prev,
+        userRoles: [
+          ...prev.userRoles.filter((ur) => ur.user_id !== userId),
+          ...roleRows.map((r) => ({ user_id: userId, role_id: r.role_id })),
+        ],
+      }));
+      return { ok: true, data: uniqueRoles };
+    },
+    [state.roles],
+  );
+
+  const updateUserProfile = useCallback(
+    (
+      userId: number,
+      payload: { name: string; phone_number: string },
+    ): ActionResult<User> => {
+      const existing = state.users.find((u) => u.user_id === userId);
+      if (!existing) {
+        return { ok: false, error: 'Pengguna tidak ditemukan.' };
+      }
+      const trimmedName = payload.name.trim();
+      const trimmedPhone = payload.phone_number.trim();
+      if (!trimmedName) {
+        return { ok: false, error: 'Nama lengkap tidak boleh kosong.' };
+      }
+      if (!trimmedPhone) {
+        return { ok: false, error: 'Nomor telepon tidak boleh kosong.' };
+      }
+
+      const updated: User = {
+        ...existing,
+        name: trimmedName,
+        phone_number: trimmedPhone,
+      };
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.user_id === userId ? updated : u)),
+      }));
+      return { ok: true, data: updated };
+    },
+    [state.users],
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = getInitialSeedState();
     setState(fresh);
@@ -830,12 +1206,20 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       getEventCostRecap,
       getPlayerRatingSummary,
       getEventListing,
+      getCourtUsageHistory,
       submitPayment,
       addRating,
       registerPlayer,
       verifyPayment,
       createEvent,
       updateEventStatus,
+      addCourt,
+      updateCourt,
+      addCourtSchedule,
+      updateScheduleStatus,
+      toggleUserRole,
+      setUserRoles,
+      updateUserProfile,
       resetDemoData,
     }),
     [
@@ -845,12 +1229,20 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       getEventCostRecap,
       getPlayerRatingSummary,
       getEventListing,
+      getCourtUsageHistory,
       submitPayment,
       addRating,
       registerPlayer,
       verifyPayment,
       createEvent,
       updateEventStatus,
+      addCourt,
+      updateCourt,
+      addCourtSchedule,
+      updateScheduleStatus,
+      toggleUserRole,
+      setUserRoles,
+      updateUserProfile,
       resetDemoData,
     ],
   );
