@@ -44,30 +44,31 @@
 REDIGO/
 ├── backend/
 │   └── src/
-│       ├── db.js                  # Koneksi PostgreSQL & SSL otomatis Supabase
-│       ├── server.js              # Entry point Express & konfigurasi CORS
+│       ├── server.js               # Entry point Express & konfigurasi CORS
+│       ├── db.js                   # Koneksi PostgreSQL (SSL otomatis untuk Supabase)
 │       ├── middleware/
-│       │   └── auth.js            # Verifikasi JWT & reload role terbaru dari DB
-│       ├── utils/
-│       │   └── pgError.js         # Pemetaan error PostgreSQL ke HTTP status
-│       └── routes/
-│           ├── auth.js            # Register, login, profil (/api/auth/me)
-│           ├── users.js           # Manajemen user & role (admin)
-│           ├── gors.js            # Daftar GOR
-│           ├── courts.js          # CRUD lapangan & tambah jadwal
-│           ├── courtSchedules.js  # Daftar & ubah status slot jadwal
-│           ├── events.js          # Katalog, manajemen, & status event
-│           ├── registrations.js   # Pendaftaran & pembatalan peserta
-│           ├── payments.js        # Pembayaran & verifikasi/tolak
-│           ├── rankings.js        # Statistik publik, rating, & ranking pemain
-│           └── hostRequests.js    # Pengajuan & persetujuan peran host
+│       │   └── auth.js             # Verifikasi JWT & reload role terbaru dari DB
+│       ├── routes/
+│       │   ├── auth.js             # Register, login, & profil (/api/auth/me)
+│       │   ├── users.js            # Manajemen user & role (admin)
+│       │   ├── gors.js             # Daftar GOR
+│       │   ├── courts.js           # CRUD lapangan & tambah slot jadwal
+│       │   ├── courtSchedules.js   # Daftar & update status slot jadwal
+│       │   ├── events.js           # Katalog event, manage event, & update status
+│       │   ├── registrations.js    # Daftar & batalkan registrasi
+│       │   ├── payments.js         # Submit, verifikasi, & tolak pembayaran
+│       │   └── rankings.js         # Statistik publik, ranking, & rating
+│       └── ...                     # File utilitas/route lain (mis. pgError.js, host requests)
+├── database/
+│   └── redigo.sql                  # Skema tabel, constraint, trigger, view, SP, & seed data
 ├── frontend/
-│   ├── vercel.json                # Rewrite SPA ke /index.html
-│   └── src/
-│       ├── context/               # AuthContext & RedigoContext (100% API)
-│       ├── lib/                   # api.ts & roles.ts
-│       └── pages/                 # Halaman landing, auth, player, host, gor, admin
-└── redigo.sql                     # Skema tabel, constraint, trigger, view, SP & seed
+│   ├── src/
+│   │   ├── App.tsx                 # Routing SPA (BrowserRouter)
+│   │   └── ...                     # Context (Auth/Redigo), helper API, tipe data, layout, & pages
+│   └── vercel.json                 # Rewrite SPA ke /index.html untuk Vercel
+├── reference/                      # Dokumen/file referensi proyek
+├── .gitignore
+└── README.md
 ```
 
 ---
@@ -84,7 +85,7 @@ REDIGO/
 
 ---
 
-## Menjalankan Secara Lokal
+## Run Lokal
 
 ### 1. Backend
 ```bash
@@ -93,7 +94,7 @@ npm install
 ```
 Buat file `backend/.env`:
 ```env
-PORT=5000
+PORT=5001
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/redigo
 PGSSL=false
 JWT_SECRET=ganti_dengan_secret_acak_yang_kuat
