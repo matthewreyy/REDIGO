@@ -294,6 +294,41 @@ INSERT INTO level_ratings (rater_id, rated_user_id, event_id, skill_score, sport
  (3, 1, 1, 4, 4, 'Smash kuat, perlu perbaikan footwork', '2026-11-14 21:35:00'),
  (5, 1, 1, 3, 4, 'Konsisten di reli panjang',            '2026-11-14 21:40:00');
 
+-- Tambahan dataset (melengkapi host_requests, sparring open, jadwal mendatang, variasi status & pembayaran)
+INSERT INTO host_requests (user_id, reason, status, reviewed_by, created_at, reviewed_at) VALUES
+ (1, 'Rutin mengadakan sparring mingguan di area Tidar', 'pending',  NULL, '2026-12-18 10:00:00', NULL),
+ (2, 'Koordinator komunitas badminton kampus',            'approved', 6,    '2026-10-03 09:00:00', '2026-10-03 15:00:00'),
+ (5, 'Ingin mencoba membuat turnamen mini',               'rejected', 6,    '2026-12-10 11:00:00', '2026-12-11 08:30:00');
+
+INSERT INTO events (host_id, gor_id, title, event_type, description, rules,
+                    max_participants, court_fee, shuttlecock_fee, other_fee, status, created_at) VALUES
+ (2, 1, 'Sparring Kamis Malam Araya', 'sparring', 'Sparring santai ganda putra',
+  'Wajib hadir 15 menit sebelum jadwal', 8, 120000, 40000, 0, 'open', '2026-12-18 12:00:00');
+
+INSERT INTO sparring_details (event_id, match_format, target_skill_level, rally_point_system) VALUES
+ (4, 'Ganda Putra', 'All Level', 21);
+
+INSERT INTO court_schedules (court_id, event_id, date, start_time, end_time, status) VALUES
+ (3,  4,    '2026-12-24', '19:00', '21:00', 'booked'),
+ (3,  NULL, '2026-12-27', '16:00', '18:00', 'available'),
+ (4,  NULL, '2026-12-27', '18:00', '20:00', 'available'),
+ (13, NULL, '2026-12-28', '08:00', '10:00', 'available'),
+ (5,  NULL, '2026-12-29', '08:00', '12:00', 'maintenance');
+
+INSERT INTO registrations (event_id, player_id, registration_date, registration_status) VALUES
+ (4, 1, '2026-12-18 14:00:00', 'registered'),
+ (4, 3, '2026-12-18 15:00:00', 'cancelled'),
+ (3, 5, '2026-12-18 16:00:00', 'confirmed');
+
+INSERT INTO cost_splits (registration_id, amount_due, created_at) VALUES
+ (4, 20000,  '2026-12-18 14:00:00'),
+ (5, 20000,  '2026-12-18 15:00:00'),
+ (6, 350000, '2026-12-18 16:00:00');
+
+INSERT INTO payments (registration_id, amount_paid, payment_method, payment_status, payment_date) VALUES
+ (4, 20000,  'Transfer Bank', 'rejected', '2026-12-18 14:30:00'),
+ (6, 350000, 'Transfer Bank', 'verified', '2026-12-18 16:15:00');
+
 
 -- Rekap jumlah peserta aktif dan sisa kuota
 CREATE VIEW v_event_quota AS
