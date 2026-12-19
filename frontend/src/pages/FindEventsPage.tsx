@@ -31,8 +31,9 @@ export function FindEventsPage() {
     sparringDetails,
     tournamentDetails,
     loading,
-    error,
+    errors,
   } = useRedigo();
+  const eventsError = errors.events;
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -84,12 +85,12 @@ export function FindEventsPage() {
       </div>
 
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 lg:py-9 flex flex-col gap-8">
-        {error && (
+        {eventsError && (
           <div
             role="alert"
             className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
           >
-            {error}
+            {eventsError}
           </div>
         )}
 

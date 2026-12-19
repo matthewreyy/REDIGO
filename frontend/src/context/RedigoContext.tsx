@@ -285,6 +285,36 @@ function getApiErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+export interface ResourceErrors {
+  events: string | null;
+  gors: string | null;
+  courts: string | null;
+  rankings: string | null;
+  stats: string | null;
+  registrations: string | null;
+  ratings: string | null;
+  manageEvents: string | null;
+  schedules: string | null;
+  users: string | null;
+}
+
+const EMPTY_RESOURCE_ERRORS: ResourceErrors = {
+  events: null,
+  gors: null,
+  courts: null,
+  rankings: null,
+  stats: null,
+  registrations: null,
+  ratings: null,
+  manageEvents: null,
+  schedules: null,
+  users: null,
+};
+
+function isValidPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
 interface RedigoContextValue {
   // Live database state
   users: User[];
@@ -300,9 +330,9 @@ interface RedigoContextValue {
   givenRatings: LevelRating[];
   ratingCandidates: RatingCandidateItem[];
   communityStats: CommunityStats | null;
-  // Loading & error states
+  // Loading & contextual per-resource error states
   loading: boolean;
-  error: string | null;
+  errors: ResourceErrors;
   refreshAll: () => Promise<void>;
   refreshEvents: () => Promise<void>;
   refreshUsers: () => Promise<void>;
@@ -419,7 +449,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<ResourceErrors>(EMPTY_RESOURCE_ERRORS);
 
   const userRolesKey = session?.roles.join(',') ?? '';
   const hasManagementRole = Boolean(
@@ -429,7 +459,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
   );
   const isAdmin = Boolean(session?.roles.includes('admin'));
 
-  const fetchPublicData = useCallback(async () => {
+  const fetchPublicData = useCallback(async (): Promise<Partial<ResourceErrors>> => {
     const [catalogRes, gorsRes, courtsRes, rankingsRes, statsRes] =
       await Promise.allSettled([
         api.get<{
@@ -446,7 +476,13 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         api.get<CommunityStats>('/api/stats'),
       ]);
 
-    const errors: string[] = [];
+    const nextErrors: Partial<ResourceErrors> = {
+      events: null,
+      gors: null,
+      courts: null,
+      rankings: null,
+      stats: null,
+    };
 
     if (catalogRes.status === 'fulfilled' && catalogRes.value) {
       setEventListings(
@@ -464,8 +500,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         (catalogRes.value.court_schedules ?? []).map(mapScheduleRow),
       );
     } else if (catalogRes.status === 'rejected') {
-      errors.push(
-        getApiErrorMessage(catalogRes.reason, 'Gagal memuat daftar event.'),
+      nextErrors.events = getApiErrorMessage(
+        catalogRes.reason,
+        'Gagal memuat daftar event.',
       );
     }
 
@@ -484,7 +521,10 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         })),
       );
     } else if (gorsRes.status === 'rejected') {
-      errors.push(getApiErrorMessage(gorsRes.reason, 'Gagal memuat data GOR.'));
+      nextErrors.gors = getApiErrorMessage(
+        gorsRes.reason,
+        'Gagal memuat data GOR.',
+      );
     }
 
     if (
@@ -501,16 +541,18 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         })),
       );
     } else if (courtsRes.status === 'rejected') {
-      errors.push(
-        getApiErrorMessage(courtsRes.reason, 'Gagal memuat data lapangan.'),
+      nextErrors.courts = getApiErrorMessage(
+        courtsRes.reason,
+        'Gagal memuat data lapangan.',
       );
     }
 
     if (rankingsRes.status === 'fulfilled' && Array.isArray(rankingsRes.value)) {
       setRankings(rankingsRes.value.map(mapRankingRow));
     } else if (rankingsRes.status === 'rejected') {
-      errors.push(
-        getApiErrorMessage(rankingsRes.reason, 'Gagal memuat peringkat pemain.'),
+      nextErrors.rankings = getApiErrorMessage(
+        rankingsRes.reason,
+        'Gagal memuat peringkat pemain.',
       );
     }
 
@@ -521,12 +563,27 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         total_courts: Number(statsRes.value.total_courts ?? 0),
         open_events: Number(statsRes.value.open_events ?? 0),
       });
+    } else if (statsRes.status === 'rejected') {
+      nextErrors.stats = getApiErrorMessage(
+        statsRes.reason,
+        'Gagal memuat statistik komunitas.',
+      );
     }
 
-    return errors;
+    return nextErrors;
   }, []);
 
-  const fetchAuthenticatedData = useCallback(async () => {
+  const fetchAuthenticatedData = useCallback(async (): Promise<
+    Partial<ResourceErrors>
+  > => {
+    const nextErrors: Partial<ResourceErrors> = {
+      registrations: null,
+      ratings: null,
+      manageEvents: null,
+      schedules: null,
+      users: null,
+    };
+
     if (!session || !getAuthToken()) {
       setMyRegistrations([]);
       setMyPaymentStatuses([]);
@@ -544,10 +601,8 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       setManagedPayments([]);
       setCourtUsageHistory([]);
       setUsers([]);
-      return [];
+      return nextErrors;
     }
-
-    const errors: string[] = [];
 
     const tasks: Promise<void>[] = [
       api
@@ -590,8 +645,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
           );
         })
         .catch((err) => {
-          errors.push(
-            getApiErrorMessage(err, 'Gagal memuat data pendaftaran Anda.'),
+          nextErrors.registrations = getApiErrorMessage(
+            err,
+            'Gagal memuat data pendaftaran Anda.',
           );
         }),
 
@@ -625,8 +681,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
           );
         })
         .catch((err) => {
-          errors.push(
-            getApiErrorMessage(err, 'Gagal memuat data rating Anda.'),
+          nextErrors.ratings = getApiErrorMessage(
+            err,
+            'Gagal memuat data rating Anda.',
           );
         }),
     ];
@@ -673,8 +730,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
             }
           })
           .catch((err) => {
-            errors.push(
-              getApiErrorMessage(err, 'Gagal memuat data manajemen event.'),
+            nextErrors.manageEvents = getApiErrorMessage(
+              err,
+              'Gagal memuat data manajemen event.',
             );
           }),
 
@@ -686,8 +744,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
             }
           })
           .catch((err) => {
-            errors.push(
-              getApiErrorMessage(err, 'Gagal memuat jadwal lapangan.'),
+            nextErrors.schedules = getApiErrorMessage(
+              err,
+              'Gagal memuat jadwal lapangan.',
             );
           }),
       );
@@ -713,8 +772,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
             }
           })
           .catch((err) => {
-            errors.push(
-              getApiErrorMessage(err, 'Gagal memuat daftar pengguna.'),
+            nextErrors.users = getApiErrorMessage(
+              err,
+              'Gagal memuat daftar pengguna.',
             );
           }),
       );
@@ -723,14 +783,22 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     }
 
     await Promise.all(tasks);
-    return errors;
+    return nextErrors;
   }, [hasManagementRole, isAdmin, session]);
 
   const refreshUsers = useCallback(async () => {
     if (!isAdmin || !getAuthToken()) return;
-    const rows = await api.get<Record<string, unknown>[]>('/api/users');
-    if (Array.isArray(rows)) {
-      setUsers(rows.map(mapUserRow));
+    try {
+      const rows = await api.get<Record<string, unknown>[]>('/api/users');
+      if (Array.isArray(rows)) {
+        setUsers(rows.map(mapUserRow));
+      }
+      setErrors((prev) => ({ ...prev, users: null }));
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        users: getApiErrorMessage(err, 'Gagal memuat daftar pengguna.'),
+      }));
     }
   }, [isAdmin]);
 
@@ -741,8 +809,11 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
         fetchPublicData(),
         fetchAuthenticatedData(),
       ]);
-      const allErrors = [...publicErrors, ...authErrors];
-      setError(allErrors.length > 0 ? allErrors[0] : null);
+      setErrors({
+        ...EMPTY_RESOURCE_ERRORS,
+        ...publicErrors,
+        ...authErrors,
+      });
     } finally {
       setLoading(false);
     }
@@ -882,6 +953,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
   const registerPlayer = useCallback(
     async (eventId: number): Promise<ActionResult<Registration>> => {
+      if (!isValidPositiveInt(eventId)) {
+        return { ok: false, error: 'ID event tidak valid.' };
+      }
       try {
         const res = await api.post<{
           registration?: Record<string, unknown>;
@@ -911,6 +985,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
 
   const cancelRegistration = useCallback(
     async (registrationId: number): Promise<ActionResult<Registration>> => {
+      if (!isValidPositiveInt(registrationId)) {
+        return { ok: false, error: 'ID pendaftaran tidak valid.' };
+      }
       try {
         const res = await api.patch<{
           registration?: Record<string, unknown>;
@@ -944,6 +1021,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       paymentId: number,
       status: 'verified' | 'rejected',
     ): Promise<ActionResult<Payment>> => {
+      if (!isValidPositiveInt(paymentId)) {
+        return { ok: false, error: 'ID pembayaran tidak valid.' };
+      }
       try {
         const endpoint =
           status === 'verified'
@@ -1030,6 +1110,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       eventId: number,
       status: EventStatus,
     ): Promise<ActionResult<RedigoEvent>> => {
+      if (!isValidPositiveInt(eventId)) {
+        return { ok: false, error: 'ID event tidak valid.' };
+      }
       try {
         const res = await api.patch<{ event?: Record<string, unknown> }>(
           `/api/events/${eventId}/status`,
@@ -1086,6 +1169,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       courtId: number,
       payload: Omit<CourtPayload, 'gor_id'>,
     ): Promise<ActionResult<Court>> => {
+      if (!isValidPositiveInt(courtId)) {
+        return { ok: false, error: 'ID lapangan tidak valid.' };
+      }
       try {
         const res = await api.put<{ court: Record<string, unknown> }>(
           `/api/courts/${courtId}`,
@@ -1120,6 +1206,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
     async (
       payload: CourtSchedulePayload,
     ): Promise<ActionResult<CourtSchedule>> => {
+      if (!isValidPositiveInt(payload.court_id)) {
+        return { ok: false, error: 'ID lapangan tidak valid.' };
+      }
       try {
         const res = await api.post<{ schedule: Record<string, unknown> }>(
           `/api/courts/${payload.court_id}/schedules`,
@@ -1148,6 +1237,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       scheduleId: number,
       status: CourtScheduleStatus,
     ): Promise<ActionResult<CourtSchedule>> => {
+      if (!isValidPositiveInt(scheduleId)) {
+        return { ok: false, error: 'ID jadwal tidak valid.' };
+      }
       try {
         const res = await api.patch<{ schedule: Record<string, unknown> }>(
           `/api/court-schedules/${scheduleId}/status`,
@@ -1171,6 +1263,9 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       userId: number,
       nextRoles: RoleName[],
     ): Promise<ActionResult<RoleName[]>> => {
+      if (!isValidPositiveInt(userId)) {
+        return { ok: false, error: 'ID pengguna tidak valid.' };
+      }
       try {
         const res = await api.put<{ user: Record<string, unknown> }>(
           `/api/users/${userId}/roles`,
@@ -1210,7 +1305,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       ratingCandidates,
       communityStats,
       loading,
-      error,
+      errors,
       refreshAll,
       refreshEvents: refreshAll,
       refreshUsers,
@@ -1248,7 +1343,7 @@ export function RedigoProvider({ children }: { children: ReactNode }) {
       ratingCandidates,
       communityStats,
       loading,
-      error,
+      errors,
       refreshAll,
       refreshUsers,
       getEventQuota,

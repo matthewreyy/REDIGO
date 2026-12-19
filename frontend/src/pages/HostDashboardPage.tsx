@@ -59,7 +59,7 @@ export function HostDashboardPage() {
     registrations,
     payments,
     loading,
-    error,
+    errors,
     getEventQuota,
     getPaymentStatus,
     getEventCostRecap,
@@ -381,6 +381,7 @@ export function HostDashboardPage() {
       onSelectTab={(id) => {
         setActiveTab(id as HostTab);
         setToastFeedback(null);
+        setCreateFeedback(null);
       }}
     >
       {/* SECTION 1: OVERVIEW */}
@@ -412,13 +413,13 @@ export function HostDashboardPage() {
           </div>
 
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
-            {error && (
+            {(errors.manageEvents ?? errors.courts ?? errors.gors) && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
+                <span>{errors.manageEvents ?? errors.courts ?? errors.gors}</span>
               </div>
             )}
             {loading && hostEvents.length === 0 && (

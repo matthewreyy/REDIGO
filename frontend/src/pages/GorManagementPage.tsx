@@ -27,13 +27,14 @@ export function GorManagementPage() {
     gors,
     courts,
     loading,
-    error,
+    errors,
     getCourtUsageHistory,
     addCourt,
     updateCourt,
     addCourtSchedule,
     updateScheduleStatus,
   } = useRedigo();
+  const gorDataError = errors.gors ?? errors.courts ?? errors.schedules;
 
   const managedGor = useMemo(() => {
     if (!session) return gors[0];
@@ -268,13 +269,13 @@ export function GorManagementPage() {
           </div>
 
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
-            {error && (
+            {gorDataError && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
+                <span>{gorDataError}</span>
               </div>
             )}
             {loading && gorCourts.length === 0 && (

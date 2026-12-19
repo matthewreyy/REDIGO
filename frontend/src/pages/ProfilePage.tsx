@@ -22,10 +22,11 @@ export function ProfilePage() {
   const {
     receivedRatings,
     loading,
-    error,
+    errors,
     getPlayerRatingSummary,
     refreshAll,
   } = useRedigo();
+  const profileDataError = errors.ratings ?? errors.rankings;
 
   const currentUserId = session?.user_id ?? 0;
 
@@ -204,13 +205,13 @@ export function ProfilePage() {
       </div>
 
       <div className="max-w-[960px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-10">
-        {error && (
+        {profileDataError && (
           <div
             role="alert"
             className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{error}</span>
+            <span>{profileDataError}</span>
           </div>
         )}
         {feedback && (

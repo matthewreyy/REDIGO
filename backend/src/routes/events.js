@@ -48,6 +48,7 @@ async function resolveOrCreateScheduleId(client, body) {
   return Number(inserted.rows[0].schedule_id);
 }
 
+// IMPORTANT: All static GET routes (/catalog, /manage, /) MUST remain defined ABOVE dynamic GET /:id.
 // GET /api/events/catalog — public event catalog with details & quotas from DB views
 router.get('/catalog', async (_req, res) => {
   try {
@@ -239,7 +240,7 @@ router.get(
 );
 
 // GET /api/events — open event listings from v_event_listing (or ?scope=all for host/gor_manager/admin)
-router.get('/', async (req, res, next) => {
+router.get('/', async (req, res) => {
   if (req.query.scope === 'all') {
     return authenticate(req, res, () =>
       requireRole('host', 'gor_manager', 'admin')(req, res, async () => {

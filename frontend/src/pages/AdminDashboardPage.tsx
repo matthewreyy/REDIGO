@@ -41,7 +41,7 @@ export function AdminDashboardPage() {
     gors,
     courtSchedules,
     loading,
-    error,
+    errors,
     getEventQuota,
     setUserRoles,
     updateEventStatus,
@@ -343,13 +343,13 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            {error && (
+            {errors.users && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
+                <span>{errors.users}</span>
               </div>
             )}
 
@@ -672,13 +672,13 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            {error && (
+            {(errors.manageEvents ?? errors.events) && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
+                <span>{errors.manageEvents ?? errors.events}</span>
               </div>
             )}
 

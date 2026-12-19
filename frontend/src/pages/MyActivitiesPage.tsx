@@ -20,7 +20,7 @@ export function MyActivitiesPage() {
     registrations,
     ratingCandidates,
     loading,
-    error,
+    errors,
     getPaymentStatus,
     addRating,
     cancelRegistration,
@@ -227,7 +227,11 @@ export function MyActivitiesPage() {
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setActivityFeedback(null);
+                    setRatingFeedback(null);
+                  }}
                   className={`relative pb-3.5 text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     isActive
                       ? 'text-emerald-brand'
@@ -252,13 +256,19 @@ export function MyActivitiesPage() {
       </div>
 
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-10">
-        {error && (
+        {(activeTab === 'history'
+          ? (errors.ratings ?? errors.registrations)
+          : errors.registrations) && (
           <div
             role="alert"
             className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{error}</span>
+            <span>
+              {activeTab === 'history'
+                ? (errors.ratings ?? errors.registrations)
+                : errors.registrations}
+            </span>
           </div>
         )}
         {loading && myPaymentRows.length === 0 && upcomingRows.length === 0 && (

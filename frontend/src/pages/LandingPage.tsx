@@ -39,8 +39,10 @@ export function LandingPage() {
     getEventQuota,
     getPlayerRatingSummary,
     loading,
-    error,
+    errors,
   } = useRedigo();
+  const publicError =
+    errors.events ?? errors.gors ?? errors.courts ?? errors.rankings;
 
   const openEvents = getEventListing();
   const quotas = getEventQuota();
@@ -195,12 +197,12 @@ export function LandingPage() {
           id="event"
           className="w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 2xl:px-16 py-12 lg:py-16 flex flex-col gap-12 scroll-mt-20"
         >
-          {error && (
+          {publicError && (
             <div
               role="alert"
               className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
             >
-              {error}
+              {publicError}
             </div>
           )}
           {loading && openEvents.length === 0 && (
