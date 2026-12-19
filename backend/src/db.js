@@ -1,13 +1,29 @@
 require('dotenv').config();
 const { Pool } = require('pg');
 
-const poolConfig = process.env.DATABASE_URL
+function resolveSslConfig(databaseUrl) {
+  const pgssl = (process.env.PGSSL || '').trim().toLowerCase();
+  if (pgssl === 'false') {
+    return undefined;
+  }
+
+  const isSupabaseUrl =
+    typeof databaseUrl === 'string' &&
+    (databaseUrl.toLowerCase().includes('supabase.com') ||
+      databaseUrl.toLowerCase().includes('supabase.co'));
+
+  if (pgssl === 'true' || isSupabaseUrl) {
+    return { rejectUnauthorized: false };
+  }
+
+  return undefined;
+}
+
+const databaseUrl = process.env.DATABASE_URL;
+const poolConfig = databaseUrl
   ? {
-      connectionString: process.env.DATABASE_URL,
-      ssl:
-        process.env.PGSSL === 'true'
-          ? { rejectUnauthorized: false }
-          : undefined,
+      connectionString: databaseUrl,
+      ssl: resolveSslConfig(databaseUrl),
     }
   : {
       host: process.env.PGHOST || 'localhost',
@@ -15,6 +31,7 @@ const poolConfig = process.env.DATABASE_URL
       database: process.env.PGDATABASE || 'redigo',
       user: process.env.PGUSER || 'postgres',
       password: process.env.PGPASSWORD || '',
+      ssl: resolveSslConfig(''),
     };
 
 const pool = new Pool(poolConfig);

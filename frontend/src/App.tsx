@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ROLE_ROUTES } from './constants/roles';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RedigoProvider } from './context/RedigoContext';
-import { ROLE_ROUTES } from './data/mock';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { FindEventsPage } from './pages/FindEventsPage';
 import { GorManagementPage } from './pages/GorManagementPage';
@@ -24,7 +24,14 @@ function ProtectedRoleRoute({
   role: RoleName;
   children: ReactNode;
 }) {
-  const { session, wasLoggedOut } = useAuth();
+  const { session, authLoading, wasLoggedOut } = useAuth();
+  if (authLoading && !session) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F8F6] text-sm text-zinc-500">
+        Memuat sesi akun...
+      </div>
+    );
+  }
   if (!session) {
     return <Navigate to={wasLoggedOut ? '/' : '/login'} replace />;
   }
@@ -67,8 +74,8 @@ function PublicRegisterRoute() {
 
 export function App() {
   return (
-    <RedigoProvider>
-      <AuthProvider>
+    <AuthProvider>
+      <RedigoProvider>
         <BrowserRouter>
           <Routes>
             {/* Public Landing Page, Login & Register */}
@@ -163,8 +170,8 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </AuthProvider>
-    </RedigoProvider>
+      </RedigoProvider>
+    </AuthProvider>
   );
 }
 

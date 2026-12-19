@@ -11,7 +11,7 @@ import { AvatarChip } from '../components/AvatarChip';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRedigo } from '../context/RedigoContext';
-import { ROLE_LABELS } from '../data/mock';
+import { ROLE_LABELS } from '../constants/roles';
 import {
   WorkspaceSidebarLayout,
   type SidebarNavItem,
@@ -37,14 +37,15 @@ export function AdminDashboardPage() {
   const { session } = useAuth();
   const {
     users,
-    roles,
-    userRoles,
     events,
     gors,
     courtSchedules,
+    loading,
+    error,
     getEventQuota,
     setUserRoles,
     updateEventStatus,
+    refreshUsers,
   } = useRedigo();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
@@ -55,17 +56,22 @@ export function AdminDashboardPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [draftRoles, setDraftRoles] = useState<RoleName[]>([]);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [savingRoles, setSavingRoles] = useState(false);
   const [userFeedback, setUserFeedback] = useState<string | null>(null);
 
   // Events Moderation Filters
   const [eventSearch, setEventSearch] = useState('');
   const [eventStatusFilter, setEventStatusFilter] =
     useState<EventStatusFilter>('all');
-  const [eventFeedback, setEventFeedback] = useState<string | null>(null);
+  const [eventFeedback, setEventFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   // Host Role Requests State (from GET /api/host-requests)
   const [hostRequests, setHostRequests] = useState<HostRequest[]>([]);
   const [hostRequestsLoading, setHostRequestsLoading] = useState(false);
+  const [hostRequestsError, setHostRequestsError] = useState<string | null>(null);
   const [hostRequestFeedback, setHostRequestFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -74,13 +80,18 @@ export function AdminDashboardPage() {
   const loadHostRequests = useCallback(async () => {
     if (!getAuthToken()) return;
     setHostRequestsLoading(true);
+    setHostRequestsError(null);
     try {
       const rows = await api.get<HostRequest[]>('/api/host-requests');
       if (Array.isArray(rows)) {
         setHostRequests(rows);
       }
-    } catch {
-      // Ignore silently when backend is offline
+    } catch (err) {
+      setHostRequestsError(
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal memuat daftar pengajuan role Host.',
+      );
     } finally {
       setHostRequestsLoading(false);
     }
@@ -111,6 +122,9 @@ export function AdminDashboardPage() {
             : `Pengajuan role Host untuk ${userName} ditolak.`,
       });
       await loadHostRequests();
+      if (action === 'approve') {
+        await refreshUsers();
+      }
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -120,19 +134,10 @@ export function AdminDashboardPage() {
     }
   };
 
-  const getUserRoleNames = (userId: number): RoleName[] => {
-    const ids = userRoles
-      .filter((ur) => ur.user_id === userId)
-      .map((ur) => ur.role_id);
-    return roles
-      .filter((r) => ids.includes(r.role_id))
-      .map((r) => r.role_name);
-  };
-
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users
-      .map((u) => ({ user: u, roles: getUserRoleNames(u.user_id) }))
+      .map((u) => ({ user: u, roles: u.roles ?? [] }))
       .filter((item) => {
         if (roleFilter !== 'all' && !item.roles.includes(roleFilter)) {
           return false;
@@ -143,7 +148,7 @@ export function AdminDashboardPage() {
         }
         return true;
       });
-  }, [roleFilter, roles, userRoles, userSearch, users]);
+  }, [roleFilter, userSearch, users]);
 
   const quotas = getEventQuota();
   const filteredEvents = useMemo(() => {
@@ -154,25 +159,36 @@ export function AdminDashboardPage() {
           return false;
         }
         if (q) {
-          const host = users.find((u) => u.user_id === ev.host_id);
-          const gor = gors.find((g) => g.gor_id === ev.gor_id);
-          const hay =
-            `${ev.title} ${host?.name ?? ''} ${gor?.gor_name ?? ''}`.toLowerCase();
+          const hostName =
+            ev.host_name ??
+            users.find((u) => u.user_id === ev.host_id)?.name ??
+            '';
+          const gorName =
+            ev.gor_name ??
+            gors.find((g) => g.gor_id === ev.gor_id)?.gor_name ??
+            '';
+          const hay = `${ev.title} ${hostName} ${gorName}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       })
       .map((ev) => {
-        const host = users.find((u) => u.user_id === ev.host_id);
-        const gor = gors.find((g) => g.gor_id === ev.gor_id);
+        const hostName =
+          ev.host_name ??
+          users.find((u) => u.user_id === ev.host_id)?.name ??
+          '-';
+        const gorName =
+          ev.gor_name ??
+          gors.find((g) => g.gor_id === ev.gor_id)?.gor_name ??
+          '-';
         const quota = quotas.find((item) => item.event_id === ev.event_id);
         const slots = courtSchedules
           .filter((cs) => cs.event_id === ev.event_id)
           .sort((a, b) => a.date.localeCompare(b.date));
         return {
           event: ev,
-          hostName: host?.name ?? '-',
-          gorName: gor?.gor_name ?? 'GOR Platinum',
+          hostName,
+          gorName,
           date: slots[0]?.date ?? ev.created_at,
           totalRegistered: quota?.total_registered ?? 0,
         };
@@ -202,10 +218,13 @@ export function AdminDashboardPage() {
     );
   };
 
-  const handleSaveRoles = (e: FormEvent<HTMLFormElement>) => {
+  const handleSaveRoles = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingUser) return;
-    const res = setUserRoles(editingUser.user_id, draftRoles, session?.user_id);
+    setSavingRoles(true);
+    setModalError(null);
+    const res = await setUserRoles(editingUser.user_id, draftRoles);
+    setSavingRoles(false);
     if (!res.ok) {
       setModalError(res.error ?? 'Gagal memperbarui role pengguna.');
       return;
@@ -216,15 +235,24 @@ export function AdminDashboardPage() {
     setEditingUser(null);
   };
 
-  const handleModerateEvent = (
+  const handleModerateEvent = async (
     eventId: number,
     title: string,
     nextStatus: EventStatus,
   ) => {
-    const res = updateEventStatus(eventId, nextStatus);
-    if (res.ok) {
-      setEventFeedback(`Status event "${title}" diubah menjadi ${nextStatus}.`);
+    setEventFeedback(null);
+    const res = await updateEventStatus(eventId, nextStatus);
+    if (!res.ok) {
+      setEventFeedback({
+        type: 'error',
+        message: res.error ?? 'Gagal memperbarui status event.',
+      });
+      return;
     }
+    setEventFeedback({
+      type: 'success',
+      message: `Status event "${title}" diubah menjadi ${nextStatus}.`,
+    });
   };
 
   const navItems: SidebarNavItem[] = [
@@ -315,6 +343,16 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
             {userFeedback && (
               <div
                 role="status"
@@ -328,6 +366,15 @@ export function AdminDashboardPage() {
               </div>
             )}
 
+            {loading && users.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Memuat daftar pengguna dari server...
+              </p>
+            ) : filteredUsers.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Tidak ada pengguna yang cocok dengan filter saat ini.
+              </p>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -389,6 +436,7 @@ export function AdminDashboardPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </>
       )}
@@ -409,6 +457,16 @@ export function AdminDashboardPage() {
           </div>
 
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+            {hostRequestsError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{hostRequestsError}</span>
+              </div>
+            )}
+
             {hostRequestFeedback && (
               <div
                 role="status"
@@ -614,19 +672,49 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            {eventFeedback && (
+            {error && (
               <div
-                role="status"
-                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-[#EEF6F1] text-[#006633] text-xs sm:text-sm font-medium"
+                role="alert"
+                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
               >
-                <CheckCircle2
-                  className="h-4 w-4 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <span>{eventFeedback}</span>
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
               </div>
             )}
 
+            {eventFeedback && (
+              <div
+                role="status"
+                className={`flex items-start gap-2.5 px-4 py-3 rounded-lg text-xs sm:text-sm font-medium ${
+                  eventFeedback.type === 'success'
+                    ? 'bg-[#EEF6F1] text-[#006633]'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {eventFeedback.type === 'success' ? (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{eventFeedback.message}</span>
+              </div>
+            )}
+
+            {loading && events.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Memuat daftar event dari server...
+              </p>
+            ) : filteredEvents.length === 0 ? (
+              <p className="text-sm text-zinc-500 py-8 border-y border-zinc-200/80">
+                Tidak ada event yang cocok dengan filter saat ini.
+              </p>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -690,7 +778,7 @@ export function AdminDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleModerateEvent(
+                                    void handleModerateEvent(
                                       event.event_id,
                                       event.title,
                                       'completed',
@@ -703,7 +791,7 @@ export function AdminDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleModerateEvent(
+                                    void handleModerateEvent(
                                       event.event_id,
                                       event.title,
                                       'cancelled',
@@ -719,7 +807,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleModerateEvent(
+                                  void handleModerateEvent(
                                     event.event_id,
                                     event.title,
                                     'open',
@@ -743,6 +831,7 @@ export function AdminDashboardPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </>
       )}
@@ -834,9 +923,10 @@ export function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green cursor-pointer"
+                  disabled={savingRoles}
+                  className="px-4 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green disabled:opacity-50 cursor-pointer"
                 >
-                  Simpan Perubahan
+                  {savingRoles ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
               </div>
             </form>

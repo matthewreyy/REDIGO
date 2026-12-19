@@ -25,6 +25,64 @@ async function fetchUserRoles(client, userId) {
   return result.rows.map((row) => row.role_name);
 }
 
+async function updateOwnProfile(req, res) {
+  const userId = req.user.user_id;
+  const { name, phone_number, email } = req.body || {};
+
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  const trimmedPhone =
+    typeof phone_number === 'string' ? phone_number.trim() : '';
+  const hasEmail = typeof email === 'string' && email.trim().length > 0;
+  const normalizedEmail = hasEmail ? email.trim().toLowerCase() : null;
+
+  if (!trimmedName) {
+    return res.status(400).json({ error: 'Nama lengkap tidak boleh kosong.' });
+  }
+  if (!trimmedPhone) {
+    return res.status(400).json({ error: 'Nomor telepon tidak boleh kosong.' });
+  }
+
+  try {
+    if (normalizedEmail) {
+      const dupCheck = await pool.query(
+        'SELECT user_id FROM users WHERE LOWER(email) = $1 AND user_id <> $2',
+        [normalizedEmail, userId],
+      );
+      if (dupCheck.rows.length > 0) {
+        return res
+          .status(409)
+          .json({ error: 'Alamat email tersebut sudah digunakan oleh akun lain.' });
+      }
+    }
+
+    const updatedRes = await pool.query(
+      `UPDATE users
+       SET name = $1,
+           phone_number = $2,
+           email = COALESCE($3, email)
+       WHERE user_id = $4
+       RETURNING user_id, name, email, phone_number, created_at`,
+      [trimmedName, trimmedPhone, normalizedEmail, userId],
+    );
+
+    if (updatedRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+    }
+
+    const roles = await fetchUserRoles(pool, userId);
+
+    return res.json({
+      message: 'Profil berhasil diperbarui.',
+      user: {
+        ...updatedRes.rows[0],
+        roles,
+      },
+    });
+  } catch (err) {
+    return handlePgError(err, res, 'Gagal memperbarui profil pengguna.');
+  }
+}
+
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   const { name, email, password, phone_number, as_host, host_reason } =
@@ -67,7 +125,7 @@ router.post('/register', async (req, res) => {
     if (existing.rows.length > 0) {
       await client.query('ROLLBACK');
       return res
-        .status(400)
+        .status(409)
         .json({ error: 'Email tersebut sudah terdaftar. Silakan masuk.' });
     }
 
@@ -197,29 +255,20 @@ router.post('/login', async (req, res) => {
 
 // GET /api/auth/me
 router.get('/me', authenticate, async (req, res) => {
-  try {
-    const userResult = await pool.query(
-      `SELECT user_id, name, email, phone_number, created_at
-       FROM users
-       WHERE user_id = $1`,
-      [req.user.user_id],
-    );
-
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
-    }
-
-    const roles = await fetchUserRoles(pool, req.user.user_id);
-
-    return res.json({
-      user: {
-        ...userResult.rows[0],
-        roles,
-      },
-    });
-  } catch (err) {
-    return handlePgError(err, res, 'Gagal memuat profil pengguna.');
-  }
+  return res.json({
+    user: {
+      user_id: req.user.user_id,
+      name: req.user.name,
+      email: req.user.email,
+      phone_number: req.user.phone_number,
+      created_at: req.user.created_at,
+      roles: req.user.roles,
+    },
+  });
 });
 
+// PUT /api/auth/me
+router.put('/me', authenticate, updateOwnProfile);
+
 module.exports = router;
+module.exports.updateOwnProfile = updateOwnProfile;

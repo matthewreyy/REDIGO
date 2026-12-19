@@ -33,11 +33,13 @@ export function LandingPage() {
   const {
     gors,
     courts,
-    users,
+    communityStats,
     tournamentDetails,
     getEventListing,
     getEventQuota,
     getPlayerRatingSummary,
+    loading,
+    error,
   } = useRedigo();
 
   const openEvents = getEventListing();
@@ -181,7 +183,7 @@ export function LandingPage() {
                   Anggota Komunitas
                 </span>
                 <p className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-[#111827] tabular-nums mt-1">
-                  {users.length}
+                  {communityStats ? communityStats.total_users : '-'}
                 </p>
               </div>
             </div>
@@ -193,6 +195,19 @@ export function LandingPage() {
           id="event"
           className="w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 2xl:px-16 py-12 lg:py-16 flex flex-col gap-12 scroll-mt-20"
         >
+          {error && (
+            <div
+              role="alert"
+              className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
+            >
+              {error}
+            </div>
+          )}
+          {loading && openEvents.length === 0 && (
+            <p className="text-sm text-zinc-500 py-4">
+              Memuat daftar kegiatan dari server...
+            </p>
+          )}
           {/* Featured Tournament */}
           {featuredEvent && (
             <div className="flex flex-col gap-4">

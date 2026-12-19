@@ -58,6 +58,8 @@ export function HostDashboardPage() {
     courtSchedules,
     registrations,
     payments,
+    loading,
+    error,
     getEventQuota,
     getPaymentStatus,
     getEventCostRecap,
@@ -80,9 +82,17 @@ export function HostDashboardPage() {
   // Create Event Form State
   const [eventType, setEventType] = useState<EventType>('sparring');
   const [title, setTitle] = useState('');
-  const [selectedCourtId, setSelectedCourtId] = useState<number>(
-    courts[0]?.court_id ?? 1,
-  );
+  const [selectedCourtId, setSelectedCourtId] = useState<number>(0);
+  const [creatingEvent, setCreatingEvent] = useState(false);
+
+  useEffect(() => {
+    if (
+      courts.length > 0 &&
+      !courts.some((c) => c.court_id === selectedCourtId)
+    ) {
+      setSelectedCourtId(courts[0].court_id);
+    }
+  }, [courts, selectedCourtId]);
   const [date, setDate] = useState('2026-12-27');
   const [startTime, setStartTime] = useState('19:00');
   const [endTime, setEndTime] = useState('21:00');
@@ -305,6 +315,8 @@ export function HostDashboardPage() {
       return;
     }
 
+    setCreatingEvent(true);
+    setCreateFeedback(null);
     const res = await createEvent({
       host_id: session.user_id,
       gor_id: chosenCourt.gor_id,
@@ -329,6 +341,7 @@ export function HostDashboardPage() {
       prize_pool:
         eventType === 'tournament' ? numPrizePool || null : undefined,
     });
+    setCreatingEvent(false);
 
     if (!res.ok || !res.data) {
       setCreateFeedback({
@@ -399,6 +412,20 @@ export function HostDashboardPage() {
           </div>
 
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+            {loading && hostEvents.length === 0 && (
+              <p className="text-sm text-zinc-500">
+                Memuat data event Host dari server...
+              </p>
+            )}
             {/* Borderless 3-Metric KPI Strip */}
             <section
               aria-label="Ringkasan Host"
@@ -574,7 +601,11 @@ export function HostDashboardPage() {
                     : 'bg-rose-50 text-rose-700'
                 }`}
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                {toastFeedback.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
                 <span>{toastFeedback.message}</span>
               </div>
             )}
@@ -632,8 +663,21 @@ export function HostDashboardPage() {
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              updateEventStatus(ev.event_id, 'completed');
+                            onClick={async () => {
+                              setToastFeedback(null);
+                              const res = await updateEventStatus(
+                                ev.event_id,
+                                'completed',
+                              );
+                              if (!res.ok) {
+                                setToastFeedback({
+                                  type: 'error',
+                                  message:
+                                    res.error ??
+                                    'Gagal menyelesaikan event.',
+                                });
+                                return;
+                              }
                               setToastFeedback({
                                 type: 'success',
                                 message: `"${ev.title}" ditandai selesai. Peserta kini bisa saling memberi rating.`,
@@ -645,8 +689,20 @@ export function HostDashboardPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              updateEventStatus(ev.event_id, 'cancelled');
+                            onClick={async () => {
+                              setToastFeedback(null);
+                              const res = await updateEventStatus(
+                                ev.event_id,
+                                'cancelled',
+                              );
+                              if (!res.ok) {
+                                setToastFeedback({
+                                  type: 'error',
+                                  message:
+                                    res.error ?? 'Gagal membatalkan event.',
+                                });
+                                return;
+                              }
                               setToastFeedback({
                                 type: 'success',
                                 message: `"${ev.title}" dibatalkan.`,
@@ -1416,9 +1472,10 @@ export function HostDashboardPage() {
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                  disabled={creatingEvent}
+                  className="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  Publikasikan Event
+                  {creatingEvent ? 'Mempublikasikan...' : 'Publikasikan Event'}
                 </button>
               </aside>
             </form>

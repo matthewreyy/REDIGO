@@ -27,6 +27,7 @@ export function RegisterPage() {
     sparringDetails,
     tournamentDetails,
     getEventQuota,
+    loading,
   } = useRedigo();
 
   const [name, setName] = useState('');
@@ -278,7 +279,15 @@ export function RegisterPage() {
               </span>
             </div>
 
-            {previewEvents.map((item, idx) => {
+            {loading && previewEvents.length === 0 ? (
+              <div className="rounded-3xl p-6 bg-surface/80 border border-ink/[0.06] text-sm text-ink/60">
+                Memuat jadwal kegiatan dari server...
+              </div>
+            ) : previewEvents.length === 0 ? (
+              <div className="rounded-3xl p-6 bg-surface/80 border border-ink/[0.06] text-sm text-ink/60">
+                Belum ada kegiatan aktif saat ini.
+              </div>
+            ) : previewEvents.map((item, idx) => {
               const isTournament = item.event.event_type === 'tournament';
               return (
                 <article

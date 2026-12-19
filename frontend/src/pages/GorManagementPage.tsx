@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -19,13 +19,15 @@ import { formatDateWithDayId, formatRupiah } from '../utils/format';
 
 type GorTab = 'overview' | 'courts' | 'schedule' | 'history';
 
-const FLOOR_TYPES = ['Vinyl', 'Kayu', 'Karpet Sintetis', 'Beton'];
+const FLOOR_TYPES = ['Carpet', 'Vinyl', 'Kayu', 'Karpet Sintetis', 'Beton'];
 
 export function GorManagementPage() {
   const { session } = useAuth();
   const {
     gors,
     courts,
+    loading,
+    error,
     getCourtUsageHistory,
     addCourt,
     updateCourt,
@@ -38,7 +40,7 @@ export function GorManagementPage() {
     return gors.find((g) => g.manager_id === session.user_id) ?? gors[0];
   }, [gors, session]);
 
-  const gorId = managedGor?.gor_id ?? 1;
+  const gorId = managedGor?.gor_id ?? 0;
 
   const [activeTab, setActiveTab] = useState<GorTab>('overview');
   const [feedback, setFeedback] = useState<{
@@ -50,22 +52,21 @@ export function GorManagementPage() {
   const [courtModalOpen, setCourtModalOpen] = useState(false);
   const [editingCourt, setEditingCourt] = useState<Court | null>(null);
   const [courtNumberInput, setCourtNumberInput] = useState('');
-  const [floorTypeInput, setFloorTypeInput] = useState('Vinyl');
-  const [hourlyPriceInput, setHourlyPriceInput] = useState('50000');
-  const [isActiveInput, setIsActiveInput] = useState(true);
+  const [floorTypeInput, setFloorTypeInput] = useState('Carpet');
+  const [hourlyPriceInput, setHourlyPriceInput] = useState('60000');
+  const [courtSaving, setCourtSaving] = useState(false);
   const [courtFormError, setCourtFormError] = useState<string | null>(null);
 
   // Schedule Filter & Add Slot Form State
   const [filterCourtId, setFilterCourtId] = useState<number | 'all'>('all');
   const [filterDate, setFilterDate] = useState<string>('');
-  const [slotCourtId, setSlotCourtId] = useState<number>(
-    courts.find((c) => c.gor_id === gorId)?.court_id ?? courts[0]?.court_id ?? 1,
-  );
-  const [slotDate, setSlotDate] = useState('2026-12-20');
+  const [slotCourtId, setSlotCourtId] = useState<number>(0);
+  const [slotDate, setSlotDate] = useState('2026-12-28');
   const [slotStart, setSlotStart] = useState('15:00');
   const [slotEnd, setSlotEnd] = useState('17:00');
   const [slotStatus, setSlotStatus] =
     useState<CourtScheduleStatus>('available');
+  const [slotSaving, setSlotSaving] = useState(false);
   const [slotFeedback, setSlotFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -75,6 +76,15 @@ export function GorManagementPage() {
     () => courts.filter((c) => c.gor_id === gorId),
     [courts, gorId],
   );
+
+  useEffect(() => {
+    if (
+      gorCourts.length > 0 &&
+      !gorCourts.some((c) => c.court_id === slotCourtId)
+    ) {
+      setSlotCourtId(gorCourts[0].court_id);
+    }
+  }, [gorCourts, slotCourtId]);
 
   const usageHistory = useMemo(
     () => getCourtUsageHistory(gorId),
@@ -104,9 +114,8 @@ export function GorManagementPage() {
   const openAddCourtModal = () => {
     setEditingCourt(null);
     setCourtNumberInput('');
-    setFloorTypeInput('Vinyl');
-    setHourlyPriceInput('50000');
-    setIsActiveInput(true);
+    setFloorTypeInput('Carpet');
+    setHourlyPriceInput('60000');
     setCourtFormError(null);
     setCourtModalOpen(true);
   };
@@ -114,30 +123,34 @@ export function GorManagementPage() {
   const openEditCourtModal = (court: Court) => {
     setEditingCourt(court);
     setCourtNumberInput(court.court_number);
-    setFloorTypeInput(court.floor_type ?? 'Vinyl');
+    setFloorTypeInput(court.floor_type ?? 'Carpet');
     setHourlyPriceInput(String(court.hourly_price));
-    setIsActiveInput(court.is_active ?? true);
     setCourtFormError(null);
     setCourtModalOpen(true);
   };
 
-  const handleSaveCourt = (e: FormEvent<HTMLFormElement>) => {
+  const handleSaveCourt = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!gorId) {
+      setCourtFormError('Data GOR belum tersedia.');
+      return;
+    }
     const price = Number(hourlyPriceInput);
+    setCourtSaving(true);
+    setCourtFormError(null);
     const res = editingCourt
-      ? updateCourt(editingCourt.court_id, {
+      ? await updateCourt(editingCourt.court_id, {
           court_number: courtNumberInput,
           floor_type: floorTypeInput,
           hourly_price: price,
-          is_active: isActiveInput,
         })
-      : addCourt({
+      : await addCourt({
           gor_id: gorId,
           court_number: courtNumberInput,
           floor_type: floorTypeInput,
           hourly_price: price,
-          is_active: isActiveInput,
         });
+    setCourtSaving(false);
 
     if (!res.ok) {
       setCourtFormError(res.error ?? 'Gagal menyimpan data lapangan.');
@@ -153,15 +166,25 @@ export function GorManagementPage() {
     });
   };
 
-  const handleAddSchedule = (e: FormEvent<HTMLFormElement>) => {
+  const handleAddSchedule = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const res = addCourtSchedule({
+    if (!slotCourtId) {
+      setSlotFeedback({
+        type: 'error',
+        message: 'Pilih lapangan terlebih dahulu.',
+      });
+      return;
+    }
+    setSlotSaving(true);
+    setSlotFeedback(null);
+    const res = await addCourtSchedule({
       court_id: slotCourtId,
       date: slotDate,
       start_time: slotStart,
       end_time: slotEnd,
       status: slotStatus,
     });
+    setSlotSaving(false);
     if (!res.ok) {
       setSlotFeedback({
         type: 'error',
@@ -175,13 +198,14 @@ export function GorManagementPage() {
     });
   };
 
-  const handleToggleSlotStatus = (
+  const handleToggleSlotStatus = async (
     scheduleId: number,
     currentStatus: CourtScheduleStatus,
   ) => {
     const nextStatus: CourtScheduleStatus =
       currentStatus === 'maintenance' ? 'available' : 'maintenance';
-    const res = updateScheduleStatus(scheduleId, nextStatus);
+    setSlotFeedback(null);
+    const res = await updateScheduleStatus(scheduleId, nextStatus);
     if (!res.ok) {
       setSlotFeedback({
         type: 'error',
@@ -244,6 +268,20 @@ export function GorManagementPage() {
           </div>
 
           <div className="max-w-[1040px] w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+            {loading && gorCourts.length === 0 && (
+              <p className="text-sm text-zinc-500">
+                Memuat data GOR dan lapangan dari server...
+              </p>
+            )}
             {/* 3-Metric Strip */}
             <section className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200/80 border-b border-zinc-200/80 pb-6 gap-5 sm:gap-0">
               <div className="sm:pr-8">
@@ -430,9 +468,7 @@ export function GorManagementPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200/80">
-                  {gorCourts.map((court) => {
-                    const active = court.is_active ?? true;
-                    return (
+                  {gorCourts.map((court) => (
                       <tr
                         key={court.court_id}
                         className="hover:bg-white/60 transition-colors"
@@ -447,19 +483,9 @@ export function GorManagementPage() {
                           {formatRupiah(court.hourly_price)}
                         </td>
                         <td className="py-4 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              active
-                                ? 'bg-[#EEF6F1] text-[#006633]'
-                                : 'bg-zinc-100 text-zinc-500'
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                active ? 'bg-[#007A3D]' : 'bg-zinc-400'
-                              }`}
-                            />
-                            {active ? 'Aktif' : 'Nonaktif'}
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#EEF6F1] text-[#006633]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#007A3D]" />
+                            Aktif
                           </span>
                         </td>
                         <td className="py-4 pl-4 text-right">
@@ -473,8 +499,7 @@ export function GorManagementPage() {
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -629,7 +654,7 @@ export function GorManagementPage() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleToggleSlotStatus(
+                                  void handleToggleSlotStatus(
                                     slot.schedule_id,
                                     slot.status,
                                   )
@@ -756,9 +781,10 @@ export function GorManagementPage() {
 
                 <button
                   type="submit"
-                  className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                  disabled={slotSaving}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  Simpan Slot
+                  {slotSaving ? 'Menyimpan...' : 'Simpan Slot'}
                 </button>
               </form>
             </aside>
@@ -938,16 +964,6 @@ export function GorManagementPage() {
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2.5 text-sm text-zinc-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isActiveInput}
-                  onChange={(e) => setIsActiveInput(e.target.checked)}
-                  className="h-4 w-4 rounded accent-emerald-brand"
-                />
-                <span>Lapangan aktif &amp; dapat dipesan</span>
-              </label>
-
               <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
@@ -958,9 +974,10 @@ export function GorManagementPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green cursor-pointer"
+                  disabled={courtSaving}
+                  className="px-4 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green disabled:opacity-50 cursor-pointer"
                 >
-                  Simpan
+                  {courtSaving ? 'Menyimpan...' : 'Simpan'}
                 </button>
               </div>
             </form>

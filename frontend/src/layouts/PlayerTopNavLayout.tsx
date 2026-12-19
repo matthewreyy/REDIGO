@@ -11,7 +11,7 @@ import {
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
-import { ROLE_LABELS, ROLE_ROUTES } from '../data/mock';
+import { DEMO_ACCOUNTS, ROLE_LABELS, ROLE_ROUTES } from '../constants/roles';
 import type { RoleName } from '../types/redigo';
 import { getInitials } from '../utils/format';
 
@@ -32,13 +32,6 @@ const MOBILE_BOTTOM_NAV = [
   { to: '/player/events', label: 'Events', icon: Compass, end: false },
   { to: '/player/activities', label: 'Activities', icon: CalendarCheck, end: false },
   { to: '/player/profile', label: 'Profile', icon: UserIcon, end: false },
-];
-
-const DEMO_ACCOUNTS = [
-  { name: 'Andi Pratama', email: 'andi@mail.com', roleLabel: 'Player' },
-  { name: 'Budi Santoso', email: 'budi@mail.com', roleLabel: 'Player + Host' },
-  { name: 'Dewi Anggraini', email: 'dewi@mail.com', roleLabel: 'GOR Manager' },
-  { name: 'Admin Redigo', email: 'admin@redigo.id', roleLabel: 'Admin' },
 ];
 
 export function PlayerTopNavLayout({

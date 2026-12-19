@@ -145,10 +145,13 @@ export function RegistrationPaymentPage() {
     courtSchedules,
     registrations,
     tournamentDetails,
+    loading,
     getPaymentStatus,
     submitPayment,
     registerPlayer,
   } = useRedigo();
+
+  const [submittingPayment, setSubmittingPayment] = useState(false);
 
   const isEventMode = Boolean(eventId) && !registrationId;
   const parsedRegId = registrationId ? Number(registrationId) : null;
@@ -309,6 +312,7 @@ export function RegistrationPaymentPage() {
 
   const parsedAmount = isTournament ? uncoveredDue : Number(amountInput);
   const isPayDisabled =
+    submittingPayment ||
     !targetEvent ||
     isFullyVerified ||
     isAllCoveredByPending ||
@@ -322,7 +326,10 @@ export function RegistrationPaymentPage() {
     amount: number,
     method: PaymentMethod,
   ) => {
-    if (!session || !targetEvent) return;
+    if (!session || !targetEvent || submittingPayment) return;
+
+    setSubmittingPayment(true);
+    setErrorMessage(null);
 
     const receipt: SubmittedReceipt = {
       amountPaid: amount,
@@ -331,8 +338,9 @@ export function RegistrationPaymentPage() {
     };
 
     if (isEventMode) {
-      const regRes = await registerPlayer(targetEvent.event_id, session.user_id);
+      const regRes = await registerPlayer(targetEvent.event_id);
       if (!regRes.ok || !regRes.data) {
+        setSubmittingPayment(false);
         setPendingInstruction(null);
         setErrorMessage(regRes.error ?? 'Gagal mendaftar ke kegiatan.');
         return;
@@ -343,6 +351,7 @@ export function RegistrationPaymentPage() {
         amount,
         method,
       );
+      setSubmittingPayment(false);
       if (!payRes.ok) {
         setPendingInstruction(null);
         setErrorMessage(
@@ -361,6 +370,7 @@ export function RegistrationPaymentPage() {
     }
 
     if (!activeRegistration) {
+      setSubmittingPayment(false);
       setPendingInstruction(null);
       setErrorMessage('Data pendaftaran tidak ditemukan.');
       return;
@@ -371,6 +381,7 @@ export function RegistrationPaymentPage() {
       amount,
       method,
     );
+    setSubmittingPayment(false);
     if (!payRes.ok) {
       setPendingInstruction(null);
       setErrorMessage(payRes.error ?? 'Gagal mencatat pembayaran.');
@@ -409,7 +420,7 @@ export function RegistrationPaymentPage() {
 
     // Tunai -> directly record pending payment & show waiting confirmation
     if (selectedMethod === 'Tunai') {
-      recordPaymentAndConfirm(parsedAmount, 'Tunai');
+      void recordPaymentAndConfirm(parsedAmount, 'Tunai');
       return;
     }
 
@@ -437,6 +448,18 @@ export function RegistrationPaymentPage() {
 
   const backTo = isEventMode ? '/player' : '/player/activities';
   const backLabel = isEventMode ? 'Kembali' : 'Kembali ke My Activities';
+
+  if (loading && !targetEvent) {
+    return (
+      <CheckoutLayout backTo={backTo} backLabel={backLabel}>
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 flex flex-col gap-3">
+          <p className="text-sm text-zinc-500">
+            Memuat detail pendaftaran dan pembayaran dari server...
+          </p>
+        </section>
+      </CheckoutLayout>
+    );
+  }
 
   if (!targetEvent) {
     return (
@@ -601,15 +624,18 @@ export function RegistrationPaymentPage() {
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                     <button
                       type="button"
+                      disabled={submittingPayment}
                       onClick={() =>
-                        recordPaymentAndConfirm(
+                        void recordPaymentAndConfirm(
                           pendingInstruction.amountPaid,
                           'QRIS',
                         )
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-50 transition-colors cursor-pointer"
                     >
-                      <span>Saya Sudah Bayar</span>
+                      <span>
+                        {submittingPayment ? 'Memproses...' : 'Saya Sudah Bayar'}
+                      </span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
@@ -701,15 +727,20 @@ export function RegistrationPaymentPage() {
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                     <button
                       type="button"
+                      disabled={submittingPayment}
                       onClick={() =>
-                        recordPaymentAndConfirm(
+                        void recordPaymentAndConfirm(
                           pendingInstruction.amountPaid,
                           'Transfer Bank',
                         )
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-50 transition-colors cursor-pointer"
                     >
-                      <span>Saya Sudah Transfer</span>
+                      <span>
+                        {submittingPayment
+                          ? 'Memproses...'
+                          : 'Saya Sudah Transfer'}
+                      </span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button

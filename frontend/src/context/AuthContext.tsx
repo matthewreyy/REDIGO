@@ -6,7 +6,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ROLE_LABELS } from '../data/mock';
 import {
   ApiError,
   api,
@@ -14,18 +13,18 @@ import {
   getAuthToken,
   setAuthToken,
 } from '../lib/api';
-import type { AuthSession, RoleName } from '../types/redigo';
-import { useRedigo } from './RedigoContext';
+import type { ActionResult, AuthSession, RoleName } from '../types/redigo';
 
-const SESSION_STORAGE_KEY = 'redigo_mock_session';
+const SESSION_STORAGE_KEY = 'redigo_auth_session';
 
 const ROLE_PRIORITY: RoleName[] = ['admin', 'gor_manager', 'host', 'player'];
 
 interface ApiAuthUser {
-  user_id: number;
+  user_id: number | string;
   name: string;
   email: string;
   phone_number?: string;
+  created_at?: string;
   roles: RoleName[];
 }
 
@@ -36,6 +35,7 @@ interface ApiAuthResponse {
 
 interface ApiMeResponse {
   user: ApiAuthUser;
+  message?: string;
 }
 
 interface LoginResult {
@@ -46,8 +46,10 @@ interface LoginResult {
 
 interface AuthContextValue {
   session: AuthSession | null;
+  authLoading: boolean;
   wasLoggedOut: boolean;
   clearLoggedOutFlag: () => void;
+  refreshSession: () => Promise<void>;
   loginByEmail: (email: string, password: string) => Promise<LoginResult>;
   registerAndLogin: (payload: {
     name: string;
@@ -56,20 +58,20 @@ interface AuthContextValue {
     as_host?: boolean;
     host_reason?: string;
   }) => Promise<LoginResult>;
-  loginWithRole: (email: string, role: RoleName) => LoginResult;
+  updateOwnProfile: (payload: {
+    name: string;
+    phone_number: string;
+    email?: string;
+  }) => Promise<ActionResult<AuthSession>>;
   switchActiveRole: (role: RoleName) => boolean;
   switchDemoAccount: (email: string) => Promise<LoginResult>;
-  switchDemoUser: (
-    userId: number,
-    preferredRole?: RoleName,
-  ) => AuthSession | null;
-  syncSessionName: (name: string) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function loadStoredSession(): AuthSession | null {
+  if (!getAuthToken()) return null;
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
@@ -80,7 +82,10 @@ function loadStoredSession(): AuthSession | null {
       typeof parsed?.active_role === 'string' &&
       Array.isArray(parsed?.roles)
     ) {
-      return parsed;
+      return {
+        ...parsed,
+        phone_number: parsed.phone_number ?? '',
+      };
     }
     return null;
   } catch {
@@ -95,82 +100,79 @@ function resolveDefaultRole(roles: RoleName[]): RoleName {
   return roles[0] ?? 'player';
 }
 
-function notifyAuthChanged(): void {
-  window.dispatchEvent(new Event('redigo:auth-changed'));
+function mapApiUserToSession(
+  user: ApiAuthUser,
+  preferredRole?: RoleName,
+): AuthSession {
+  const apiRoles: RoleName[] =
+    Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : ['player'];
+  const activeRole =
+    preferredRole && apiRoles.includes(preferredRole)
+      ? preferredRole
+      : resolveDefaultRole(apiRoles);
+  return {
+    user_id: Number(user.user_id),
+    name: user.name,
+    email: user.email,
+    phone_number: user.phone_number ?? '',
+    created_at: user.created_at,
+    active_role: activeRole,
+    roles: apiRoles,
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { users, roles: allRoles, userRoles } = useRedigo();
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession(),
+  );
+  const [authLoading, setAuthLoading] = useState<boolean>(() =>
+    Boolean(getAuthToken()),
   );
   const [wasLoggedOut, setWasLoggedOut] = useState(false);
 
   useEffect(() => {
-    if (session) {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    } else {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    try {
+      if (session) {
+        window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+      } else {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors in restricted environments
     }
   }, [session]);
 
-  // Restore / validate session from GET /api/auth/me when a JWT token exists
-  useEffect(() => {
+  const refreshSession = useCallback(async () => {
     const token = getAuthToken();
-    if (!token) return;
+    if (!token) {
+      setSession(null);
+      setAuthLoading(false);
+      return;
+    }
 
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await api.get<ApiMeResponse>('/api/auth/me');
-        if (cancelled || !res?.user) return;
-        const apiRoles: RoleName[] =
-          Array.isArray(res.user.roles) && res.user.roles.length > 0
-            ? res.user.roles
-            : ['player'];
-        setSession((prev) => {
-          const preferred =
-            prev && apiRoles.includes(prev.active_role)
-              ? prev.active_role
-              : resolveDefaultRole(apiRoles);
-          return {
-            user_id: Number(res.user.user_id),
-            name: res.user.name,
-            email: res.user.email,
-            active_role: preferred,
-            roles: apiRoles,
-          };
-        });
-        notifyAuthChanged();
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          clearAuthToken();
-          setSession(null);
-        }
+    setAuthLoading(true);
+    try {
+      const res = await api.get<ApiMeResponse>('/api/auth/me');
+      if (res?.user) {
+        setSession((prev) => mapApiUserToSession(res.user, prev?.active_role));
       }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearAuthToken();
+        setSession(null);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshSession();
+  }, [refreshSession]);
 
   const clearLoggedOutFlag = useCallback(() => {
     setWasLoggedOut(false);
   }, []);
-
-  const getRolesForUser = useCallback(
-    (userId: number): RoleName[] => {
-      const roleIds = userRoles
-        .filter((ur) => ur.user_id === userId)
-        .map((ur) => ur.role_id);
-      return allRoles
-        .filter((r) => roleIds.includes(r.role_id))
-        .map((r) => r.role_name);
-    },
-    [allRoles, userRoles],
-  );
 
   const loginByEmail = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
@@ -187,27 +189,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: normalized,
           password,
         });
-        const ownedRoles: RoleName[] =
-          Array.isArray(res.user.roles) && res.user.roles.length > 0
-            ? res.user.roles
-            : ['player'];
-        const nextSession: AuthSession = {
-          user_id: Number(res.user.user_id),
-          name: res.user.name,
-          email: res.user.email,
-          active_role: resolveDefaultRole(ownedRoles),
-          roles: ownedRoles,
-        };
+        const nextSession = mapApiUserToSession(res.user);
         setAuthToken(res.token);
         setWasLoggedOut(false);
         setSession(nextSession);
-        notifyAuthChanged();
         return { ok: true, session: nextSession };
       } catch (err) {
         const message =
           err instanceof ApiError
             ? err.message
-            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+            : 'Gagal terhubung ke server backend.';
         return { ok: false, error: message };
       }
     },
@@ -235,66 +226,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: payload.email,
           password: payload.password,
           as_host: Boolean(payload.as_host),
-          host_reason: payload.as_host ? payload.host_reason?.trim() || undefined : undefined,
+          host_reason: payload.as_host
+            ? payload.host_reason?.trim() || undefined
+            : undefined,
         });
-        const ownedRoles: RoleName[] =
-          Array.isArray(res.user.roles) && res.user.roles.length > 0
-            ? res.user.roles
-            : ['player'];
-        const nextSession: AuthSession = {
-          user_id: Number(res.user.user_id),
-          name: res.user.name,
-          email: res.user.email,
-          active_role: resolveDefaultRole(ownedRoles),
-          roles: ownedRoles,
-        };
+        const nextSession = mapApiUserToSession(res.user);
         setAuthToken(res.token);
         setWasLoggedOut(false);
         setSession(nextSession);
-        notifyAuthChanged();
         return { ok: true, session: nextSession };
       } catch (err) {
         const message =
           err instanceof ApiError
             ? err.message
-            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+            : 'Gagal terhubung ke server backend.';
         return { ok: false, error: message };
       }
     },
     [],
   );
 
-  const loginWithRole = useCallback(
-    (email: string, role: RoleName): LoginResult => {
-      const normalized = email.trim().toLowerCase();
-      const user = users.find((u) => u.email.toLowerCase() === normalized);
-      if (!user) {
-        return {
-          ok: false,
-          error: `Akun dengan email "${email.trim()}" tidak ditemukan.`,
-        };
+  const updateOwnProfile = useCallback(
+    async (payload: {
+      name: string;
+      phone_number: string;
+      email?: string;
+    }): Promise<ActionResult<AuthSession>> => {
+      try {
+        const res = await api.put<ApiMeResponse>('/api/auth/me', {
+          name: payload.name,
+          phone_number: payload.phone_number,
+          email: payload.email?.trim() || undefined,
+        });
+        const nextSession = mapApiUserToSession(res.user, session?.active_role);
+        setSession(nextSession);
+        return { ok: true, data: nextSession };
+      } catch (err) {
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : 'Gagal menyimpan perubahan profil.';
+        return { ok: false, error: message };
       }
-
-      const ownedRoles = getRolesForUser(user.user_id);
-      if (!ownedRoles.includes(role)) {
-        const ownedLabels = ownedRoles.map((r) => ROLE_LABELS[r]).join(', ');
-        return {
-          ok: false,
-          error: `${user.name} tidak memiliki role ${ROLE_LABELS[role]}. Role terdaftar: ${ownedLabels}.`,
-        };
-      }
-
-      const nextSession: AuthSession = {
-        user_id: user.user_id,
-        name: user.name,
-        email: user.email,
-        active_role: role,
-        roles: ownedRoles,
-      };
-      setSession(nextSession);
-      return { ok: true, session: nextSession };
     },
-    [getRolesForUser, users],
+    [session?.active_role],
   );
 
   const switchActiveRole = useCallback(
@@ -314,81 +289,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: normalized,
           password: '',
         });
-        const ownedRoles: RoleName[] =
-          Array.isArray(res.user.roles) && res.user.roles.length > 0
-            ? res.user.roles
-            : ['player'];
-        const nextSession: AuthSession = {
-          user_id: Number(res.user.user_id),
-          name: res.user.name,
-          email: res.user.email,
-          active_role: resolveDefaultRole(ownedRoles),
-          roles: ownedRoles,
-        };
+        const nextSession = mapApiUserToSession(res.user);
         setAuthToken(res.token);
         setWasLoggedOut(false);
         setSession(nextSession);
-        notifyAuthChanged();
         return { ok: true, session: nextSession };
       } catch (err) {
         const message =
           err instanceof ApiError
             ? err.message
-            : 'Gagal terhubung ke server backend. Pastikan backend berjalan.';
+            : 'Gagal terhubung ke server backend.';
         return { ok: false, error: message };
       }
     },
     [],
   );
 
-  const switchDemoUser = useCallback(
-    (userId: number, preferredRole?: RoleName): AuthSession | null => {
-      const user = users.find((u) => u.user_id === userId);
-      if (!user) return null;
-      const ownedRoles = getRolesForUser(user.user_id);
-      if (ownedRoles.length === 0) return null;
-      const activeRole =
-        preferredRole && ownedRoles.includes(preferredRole)
-          ? preferredRole
-          : resolveDefaultRole(ownedRoles);
-
-      const nextSession: AuthSession = {
-        user_id: user.user_id,
-        name: user.name,
-        email: user.email,
-        active_role: activeRole,
-        roles: ownedRoles,
-      };
-      setSession(nextSession);
-      return nextSession;
-    },
-    [getRolesForUser, users],
-  );
-
-  const syncSessionName = useCallback((name: string) => {
-    setSession((prev) => (prev ? { ...prev, name } : prev));
-  }, []);
-
   const logout = useCallback(() => {
     clearAuthToken();
     setWasLoggedOut(true);
     setSession(null);
-    notifyAuthChanged();
   }, []);
 
   return (
     <AuthContext.Provider
       value={{
         session,
+        authLoading,
         wasLoggedOut,
         clearLoggedOutFlag,
+        refreshSession,
         loginByEmail,
         registerAndLogin,
-        loginWithRole,
+        updateOwnProfile,
         switchActiveRole,
         switchDemoAccount,
-        switchDemoUser,
-        syncSessionName,
         logout,
       }}
     >

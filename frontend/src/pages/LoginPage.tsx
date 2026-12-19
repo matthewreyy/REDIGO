@@ -8,7 +8,7 @@ import { LoginForm } from '../components/LoginForm';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRedigo } from '../context/RedigoContext';
-import { ROLE_ROUTES } from '../data/mock';
+import { ROLE_ROUTES } from '../constants/roles';
 import { formatDateWithDayId, formatRupiah } from '../utils/format';
 
 export function LoginPage() {
@@ -21,6 +21,7 @@ export function LoginPage() {
     sparringDetails,
     tournamentDetails,
     getEventQuota,
+    loading,
   } = useRedigo();
 
   const [email, setEmail] = useState<string>('');
@@ -132,7 +133,15 @@ export function LoginPage() {
               </span>
             </div>
 
-            {previewEvents.map((item, idx) => {
+            {loading && previewEvents.length === 0 ? (
+              <div className="rounded-3xl p-6 bg-surface/80 border border-ink/[0.06] text-sm text-ink/60">
+                Memuat jadwal kegiatan dari server...
+              </div>
+            ) : previewEvents.length === 0 ? (
+              <div className="rounded-3xl p-6 bg-surface/80 border border-ink/[0.06] text-sm text-ink/60">
+                Belum ada kegiatan aktif saat ini.
+              </div>
+            ) : previewEvents.map((item, idx) => {
               const isPrimaryCard = idx === 0;
               return (
                 <article

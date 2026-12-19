@@ -57,16 +57,7 @@ export interface User {
   email: string;
   phone_number: string;
   created_at: string;
-}
-
-export interface Role {
-  role_id: number;
-  role_name: RoleName;
-}
-
-export interface UserRole {
-  user_id: number;
-  role_id: number;
+  roles: RoleName[];
 }
 
 export interface Gor {
@@ -76,6 +67,8 @@ export interface Gor {
   address: string;
   city: string;
   phone_contact: string | null;
+  manager_name?: string;
+  total_courts?: number;
 }
 
 export interface Court {
@@ -84,7 +77,6 @@ export interface Court {
   court_number: string;
   floor_type: string | null;
   hourly_price: number;
-  is_active?: boolean;
 }
 
 export interface RedigoEvent {
@@ -102,6 +94,9 @@ export interface RedigoEvent {
   registration_fee?: number;
   status: EventStatus;
   created_at: string;
+  host_name?: string;
+  gor_name?: string;
+  city?: string;
 }
 
 export interface CourtSchedule {
@@ -127,6 +122,7 @@ export interface TournamentDetail {
   event_id: number;
   category: string;
   bracket_type: BracketType;
+  registration_fee?: number;
   prize_pool: number | null;
 }
 
@@ -163,6 +159,31 @@ export interface LevelRating {
   sportsmanship_score: number;
   notes: string | null;
   created_at: string;
+  rater_name?: string;
+  rated_user_name?: string;
+  event_title?: string;
+}
+
+export interface RatingCandidateItem {
+  key: string;
+  eventId: number;
+  eventTitle: string;
+  eventDate: string;
+  targetUserId: number;
+  targetUserName: string;
+  existingRating?: {
+    rating_id: number;
+    skill_score: number;
+    sportsmanship_score: number;
+    notes: string | null;
+  };
+}
+
+export interface CommunityStats {
+  total_users: number;
+  total_gors: number;
+  total_courts: number;
+  open_events: number;
 }
 
 // --- SQL Views ---
@@ -187,11 +208,13 @@ export interface PaymentStatusView {
   pending_amount: number;
   remaining_due: number;
   payment_state: PaymentState;
+  registration_status?: RegistrationStatus;
 }
 
 export interface EventCostRecapView {
   event_id: number;
   title: string;
+  event_type?: EventType;
   total_cost: number;
   total_participants: number;
   total_billed: number;
@@ -242,7 +265,6 @@ export interface CourtPayload {
   court_number: string;
   floor_type: string;
   hourly_price: number;
-  is_active?: boolean;
 }
 
 export interface CourtSchedulePayload {
@@ -292,18 +314,8 @@ export interface AuthSession {
   user_id: number;
   name: string;
   email: string;
+  phone_number: string;
+  created_at?: string;
   active_role: RoleName;
   roles: RoleName[];
-}
-
-export interface DemoAccountPreset {
-  user_id: number;
-  name: string;
-  email: string;
-  defaultRole: RoleName;
-  roles: RoleName[];
-  headline: string;
-  subtitle: string;
-  initials: string;
-  avatarTone: 'mint' | 'volt' | 'sky' | 'dark';
 }

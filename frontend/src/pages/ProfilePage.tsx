@@ -18,24 +18,22 @@ import type { HostRequest } from '../types/redigo';
 import { formatDateId } from '../utils/format';
 
 export function ProfilePage() {
-  const { session, syncSessionName } = useAuth();
+  const { session, updateOwnProfile } = useAuth();
   const {
-    users,
-    events,
-    levelRatings,
+    receivedRatings,
+    loading,
+    error,
     getPlayerRatingSummary,
-    updateUserProfile,
+    refreshAll,
   } = useRedigo();
 
   const currentUserId = session?.user_id ?? 0;
-  const currentUser = useMemo(
-    () => users.find((u) => u.user_id === currentUserId) ?? null,
-    [currentUserId, users],
-  );
 
   const [isEditing, setIsEditing] = useState(false);
-  const [nameInput, setNameInput] = useState(currentUser?.name ?? '');
-  const [phoneInput, setPhoneInput] = useState(currentUser?.phone_number ?? '');
+  const [nameInput, setNameInput] = useState(session?.name ?? '');
+  const [emailInput, setEmailInput] = useState(session?.email ?? '');
+  const [phoneInput, setPhoneInput] = useState(session?.phone_number ?? '');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -59,8 +57,14 @@ export function ProfilePage() {
         '/api/host-requests/my',
       );
       setHostRequest(res.request ?? null);
-    } catch {
-      // Ignore silently when backend is offline
+    } catch (err) {
+      setHostFeedback({
+        type: 'error',
+        message:
+          err instanceof ApiError
+            ? err.message
+            : 'Gagal memuat status pengajuan role Host.',
+      });
     }
   }, [session]);
 
@@ -104,36 +108,37 @@ export function ProfilePage() {
     [currentUserId, getPlayerRatingSummary],
   );
 
-  const receivedRatings = useMemo(() => {
-    return levelRatings
-      .filter((lr) => lr.rated_user_id === currentUserId)
-      .map((lr) => {
-        const rater = users.find((u) => u.user_id === lr.rater_id);
-        const ev = events.find((e) => e.event_id === lr.event_id);
-        return {
-          ...lr,
-          raterName: rater?.name ?? 'Pemain',
-          eventTitle: ev?.title ?? 'Kegiatan',
-        };
-      })
+  const formattedReceivedRatings = useMemo(() => {
+    return receivedRatings
+      .map((lr) => ({
+        ...lr,
+        raterName: lr.rater_name ?? 'Pemain',
+        eventTitle: lr.event_title ?? 'Kegiatan',
+      }))
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [currentUserId, events, levelRatings, users]);
+  }, [receivedRatings]);
 
   const startEditing = () => {
-    setNameInput(currentUser?.name ?? session?.name ?? '');
-    setPhoneInput(currentUser?.phone_number ?? '');
+    setNameInput(session?.name ?? '');
+    setEmailInput(session?.email ?? '');
+    setPhoneInput(session?.phone_number ?? '');
     setFeedback(null);
     setIsEditing(true);
   };
 
-  const handleSaveProfile = (e: FormEvent<HTMLFormElement>) => {
+  const handleSaveProfile = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!session) return;
 
-    const res = updateUserProfile(session.user_id, {
+    setSavingProfile(true);
+    setFeedback(null);
+    const res = await updateOwnProfile({
       name: nameInput,
+      email: emailInput,
       phone_number: phoneInput,
     });
+    setSavingProfile(false);
+
     if (!res.ok || !res.data) {
       setFeedback({
         type: 'error',
@@ -142,7 +147,7 @@ export function ProfilePage() {
       return;
     }
 
-    syncSessionName(res.data.name);
+    await refreshAll();
     setIsEditing(false);
     setFeedback({
       type: 'success',
@@ -150,9 +155,9 @@ export function ProfilePage() {
     });
   };
 
-  const displayName = currentUser?.name ?? session?.name ?? 'Pemain';
-  const displayEmail = currentUser?.email ?? session?.email ?? '-';
-  const displayPhone = currentUser?.phone_number ?? '-';
+  const displayName = session?.name ?? 'Pemain';
+  const displayEmail = session?.email ?? '-';
+  const displayPhone = session?.phone_number || '-';
 
   return (
     <PlayerTopNavLayout mobileTitle="Profile">
@@ -199,6 +204,15 @@ export function ProfilePage() {
       </div>
 
       <div className="max-w-[960px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-10">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
         {feedback && (
           <div
             role="status"
@@ -256,6 +270,23 @@ export function ProfilePage() {
 
               <div className="flex flex-col gap-1.5">
                 <label
+                  htmlFor="profile-email"
+                  className="text-xs font-semibold text-zinc-700"
+                >
+                  Email
+                </label>
+                <input
+                  id="profile-email"
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-200 focus:border-emerald-brand focus:outline-none text-sm text-zinc-900"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
                   htmlFor="profile-phone"
                   className="text-xs font-semibold text-zinc-700"
                 >
@@ -284,9 +315,10 @@ export function ProfilePage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green cursor-pointer"
+                  disabled={savingProfile}
+                  className="px-5 py-2 rounded-lg bg-emerald-brand text-white text-xs font-semibold hover:bg-primary-green disabled:opacity-50 cursor-pointer"
                 >
-                  Simpan
+                  {savingProfile ? 'Menyimpan...' : 'Simpan'}
                 </button>
               </div>
             </form>
@@ -489,18 +521,22 @@ export function ProfilePage() {
               Rating Terbaru dari Rekan Main
             </h2>
             <span className="text-xs text-zinc-500 tabular-nums">
-              {receivedRatings.length} penilaian
+              {formattedReceivedRatings.length} penilaian
             </span>
           </div>
 
-          {receivedRatings.length === 0 ? (
+          {loading && formattedReceivedRatings.length === 0 ? (
+            <p className="text-sm text-zinc-500 py-6 border-y border-zinc-200/80">
+              Memuat riwayat rating dari server...
+            </p>
+          ) : formattedReceivedRatings.length === 0 ? (
             <p className="text-sm text-zinc-500 py-6 border-y border-zinc-200/80">
               Belum ada rating yang diterima dari rekan main. Ikuti sesi
               sparring untuk mulai membangun profil level kamu.
             </p>
           ) : (
             <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80">
-              {receivedRatings.map((item) => (
+              {formattedReceivedRatings.map((item) => (
                 <article
                   key={item.rating_id}
                   className="py-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-6"

@@ -25,8 +25,14 @@ const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
 ];
 
 export function FindEventsPage() {
-  const { getEventListing, getEventQuota, sparringDetails, tournamentDetails } =
-    useRedigo();
+  const {
+    getEventListing,
+    getEventQuota,
+    sparringDetails,
+    tournamentDetails,
+    loading,
+    error,
+  } = useRedigo();
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -78,6 +84,14 @@ export function FindEventsPage() {
       </div>
 
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 lg:py-9 flex flex-col gap-8">
+        {error && (
+          <div
+            role="alert"
+            className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Minimal Toolbar directly above hairline */}
         <div className="flex flex-col gap-4 border-b border-zinc-200 pb-4">
@@ -155,7 +169,11 @@ export function FindEventsPage() {
         </div>
 
         {/* 3-Column Flat Minimal Grid */}
-        {filteredEvents.length === 0 ? (
+        {loading && allOpenEvents.length === 0 ? (
+          <div className="py-12 text-center text-sm text-zinc-500">
+            Memuat daftar kegiatan dari server...
+          </div>
+        ) : filteredEvents.length === 0 ? (
           <div className="py-12 text-center flex flex-col items-center gap-3">
             <p className="font-display text-base font-bold text-zinc-900">
               Tidak ada kegiatan yang cocok

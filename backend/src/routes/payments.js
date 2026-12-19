@@ -24,11 +24,15 @@ router.post('/', authenticate, async (req, res) => {
   }
 
   try {
-    // Ensure registration belongs to the logged-in user (or actor is admin)
     const regCheck = await pool.query(
-      `SELECT registration_id, player_id, registration_status
-       FROM registrations
-       WHERE registration_id = $1`,
+      `SELECT r.registration_id, r.player_id, r.registration_status,
+              cs.amount_due,
+              COALESCE(ps.total_verified, 0) AS total_verified,
+              COALESCE(ps.pending_amount, 0) AS pending_amount
+       FROM registrations r
+       JOIN cost_splits cs ON cs.registration_id = r.registration_id
+       LEFT JOIN v_payment_status ps ON ps.registration_id = r.registration_id
+       WHERE r.registration_id = $1`,
       [registrationId],
     );
 
@@ -38,7 +42,7 @@ router.post('/', authenticate, async (req, res) => {
 
     const reg = regCheck.rows[0];
     const isAdmin = req.user.roles.includes('admin');
-    if (reg.player_id !== req.user.user_id && !isAdmin) {
+    if (Number(reg.player_id) !== req.user.user_id && !isAdmin) {
       return res
         .status(403)
         .json({ error: 'Anda tidak berhak membayar pendaftaran pengguna lain.' });
@@ -47,6 +51,33 @@ router.post('/', authenticate, async (req, res) => {
       return res
         .status(400)
         .json({ error: 'Pendaftaran sudah dibatalkan.' });
+    }
+
+    const amountDue = Number(reg.amount_due);
+    const totalVerified = Number(reg.total_verified);
+    const pendingAmount = Number(reg.pending_amount);
+    const uncoveredDue = Math.max(
+      0,
+      Math.round((amountDue - (totalVerified + pendingAmount)) * 100) / 100,
+    );
+
+    if (totalVerified >= amountDue) {
+      return res
+        .status(400)
+        .json({ error: 'Tagihan untuk kegiatan ini sudah lunas.' });
+    }
+
+    if (uncoveredDue <= 0) {
+      return res.status(400).json({
+        error:
+          'Seluruh tagihan sudah dikirim dan sedang menunggu verifikasi Host.',
+      });
+    }
+
+    if (amountPaid > uncoveredDue) {
+      return res.status(400).json({
+        error: `Nominal pembayaran melebihi sisa tagihan yang belum dibayarkan (maksimal Rp ${uncoveredDue.toLocaleString('id-ID')}).`,
+      });
     }
 
     const inserted = await pool.query(
@@ -99,7 +130,7 @@ router.get(
   },
 );
 
-// PATCH /api/payments/:id/verify — (host/admin) CALL sp_verify_payment($1)
+// PATCH /api/payments/:id/verify — (host owner or admin) CALL sp_verify_payment($1)
 router.patch(
   '/:id/verify',
   authenticate,
@@ -111,6 +142,26 @@ router.patch(
     }
 
     try {
+      const ownerCheck = await pool.query(
+        `SELECT p.payment_id, e.host_id
+         FROM payments p
+         JOIN registrations r ON r.registration_id = p.registration_id
+         JOIN events e        ON e.event_id = r.event_id
+         WHERE p.payment_id = $1`,
+        [paymentId],
+      );
+
+      if (ownerCheck.rows.length === 0) {
+        return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' });
+      }
+
+      const isAdmin = req.user.roles.includes('admin');
+      if (!isAdmin && Number(ownerCheck.rows[0].host_id) !== req.user.user_id) {
+        return res.status(403).json({
+          error: 'Anda tidak berhak memverifikasi pembayaran untuk event milik Host lain.',
+        });
+      }
+
       await pool.query('CALL sp_verify_payment($1)', [paymentId]);
 
       const updated = await pool.query(
@@ -128,7 +179,7 @@ router.patch(
   },
 );
 
-// PATCH /api/payments/:id/reject — (host/admin) reject pending payment
+// PATCH /api/payments/:id/reject — (host owner or admin) reject pending payment
 router.patch(
   '/:id/reject',
   authenticate,
@@ -140,6 +191,26 @@ router.patch(
     }
 
     try {
+      const ownerCheck = await pool.query(
+        `SELECT p.payment_id, e.host_id
+         FROM payments p
+         JOIN registrations r ON r.registration_id = p.registration_id
+         JOIN events e        ON e.event_id = r.event_id
+         WHERE p.payment_id = $1`,
+        [paymentId],
+      );
+
+      if (ownerCheck.rows.length === 0) {
+        return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' });
+      }
+
+      const isAdmin = req.user.roles.includes('admin');
+      if (!isAdmin && Number(ownerCheck.rows[0].host_id) !== req.user.user_id) {
+        return res.status(403).json({
+          error: 'Anda tidak berhak menolak pembayaran untuk event milik Host lain.',
+        });
+      }
+
       const updated = await pool.query(
         `UPDATE payments
          SET payment_status = 'rejected'

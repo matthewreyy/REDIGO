@@ -3,7 +3,7 @@ import { ArrowLeftRight, LogOut } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
-import { ROLE_LABELS, ROLE_ROUTES } from '../data/mock';
+import { ROLE_LABELS, ROLE_ROUTES } from '../constants/roles';
 import type { RoleName } from '../types/redigo';
 
 export interface SidebarNavItem {

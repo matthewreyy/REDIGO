@@ -17,7 +17,7 @@ function ScoreMeter({ value }: { value: number }) {
 }
 
 export function PlayerRankingsPage() {
-  const { getPlayerRatingSummary } = useRedigo();
+  const { getPlayerRatingSummary, loading, error } = useRedigo();
 
   const rankings = useMemo(() => {
     return [...getPlayerRatingSummary()].sort(
@@ -48,8 +48,20 @@ export function PlayerRankingsPage() {
       </div>
 
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-12">
+        {error && (
+          <div
+            role="alert"
+            className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
+          >
+            {error}
+          </div>
+        )}
 
-        {rankings.length === 0 ? (
+        {loading && rankings.length === 0 ? (
+          <p className="text-sm text-zinc-500">
+            Memuat peringkat pemain dari server...
+          </p>
+        ) : rankings.length === 0 ? (
           <p className="text-sm text-zinc-500">
             Belum ada data rating pemain yang tercatat.
           </p>

@@ -11,20 +11,6 @@ import { formatDateWithDayId, formatRupiah } from '../utils/format';
 
 type ActivityTab = 'upcoming' | 'payments' | 'history';
 
-interface RatingCandidate {
-  key: string;
-  eventId: number;
-  eventTitle: string;
-  eventDate: string;
-  targetUserId: number;
-  targetUserName: string;
-  existingRating?: {
-    skill_score: number;
-    sportsmanship_score: number;
-    notes: string | null;
-  };
-}
-
 export function MyActivitiesPage() {
   const { session } = useAuth();
   const {
@@ -32,10 +18,12 @@ export function MyActivitiesPage() {
     gors,
     courtSchedules,
     registrations,
-    users,
-    levelRatings,
+    ratingCandidates,
+    loading,
+    error,
     getPaymentStatus,
     addRating,
+    cancelRegistration,
   } = useRedigo();
 
   const [activeTab, setActiveTab] = useState<ActivityTab>('payments');
@@ -43,6 +31,12 @@ export function MyActivitiesPage() {
   const [skillScore, setSkillScore] = useState<number>(4);
   const [sportsmanshipScore, setSportsmanshipScore] = useState<number>(5);
   const [notes, setNotes] = useState<string>('');
+  const [submittingRating, setSubmittingRating] = useState(false);
+  const [cancellingRegId, setCancellingRegId] = useState<number | null>(null);
+  const [activityFeedback, setActivityFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [ratingFeedback, setRatingFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -120,62 +114,6 @@ export function MyActivitiesPage() {
     });
   }, [events, myActiveRegistrations]);
 
-  const ratingCandidates = useMemo<RatingCandidate[]>(() => {
-    const list: RatingCandidate[] = [];
-    for (const myReg of historyRows) {
-      const ev = events.find((e) => e.event_id === myReg.event_id);
-      if (!ev || ev.status !== 'completed') continue;
-      const slots = courtSchedules
-        .filter((cs) => cs.event_id === ev.event_id)
-        .sort((a, b) => a.date.localeCompare(b.date));
-      const eventDate = slots[0]?.date ?? ev.created_at;
-
-      const coParticipants = registrations.filter(
-        (r) =>
-          r.event_id === ev.event_id &&
-          r.registration_status !== 'cancelled' &&
-          r.player_id !== currentUserId,
-      );
-
-      for (const co of coParticipants) {
-        const partner = users.find((u) => u.user_id === co.player_id);
-        if (!partner) continue;
-
-        const existing = levelRatings.find(
-          (lr) =>
-            lr.rater_id === currentUserId &&
-            lr.rated_user_id === partner.user_id &&
-            lr.event_id === ev.event_id,
-        );
-
-        list.push({
-          key: `${ev.event_id}-${partner.user_id}`,
-          eventId: ev.event_id,
-          eventTitle: ev.title,
-          eventDate,
-          targetUserId: partner.user_id,
-          targetUserName: partner.name,
-          existingRating: existing
-            ? {
-                skill_score: existing.skill_score,
-                sportsmanship_score: existing.sportsmanship_score,
-                notes: existing.notes,
-              }
-            : undefined,
-        });
-      }
-    }
-    return list;
-  }, [
-    courtSchedules,
-    currentUserId,
-    events,
-    historyRows,
-    levelRatings,
-    registrations,
-    users,
-  ]);
-
   const unratedCandidates = useMemo(
     () => ratingCandidates.filter((c) => !c.existingRating),
     [ratingCandidates],
@@ -209,14 +147,16 @@ export function MyActivitiesPage() {
     event.preventDefault();
     if (!activeTarget || !session) return;
 
+    setSubmittingRating(true);
+    setRatingFeedback(null);
     const result = await addRating(
-      session.user_id,
       activeTarget.targetUserId,
       activeTarget.eventId,
       skillScore,
       sportsmanshipScore,
       notes,
     );
+    setSubmittingRating(false);
 
     if (!result.ok) {
       setRatingFeedback({
@@ -231,6 +171,27 @@ export function MyActivitiesPage() {
       message: `Rating untuk ${activeTarget.targetUserName} (${skillScore}/5 Skill, ${sportsmanshipScore}/5 Sportivitas) tersimpan.`,
     });
     setNotes('');
+  };
+
+  const handleCancelRegistration = async (
+    registrationId: number,
+    eventTitle: string,
+  ) => {
+    setCancellingRegId(registrationId);
+    setActivityFeedback(null);
+    const res = await cancelRegistration(registrationId);
+    setCancellingRegId(null);
+    if (!res.ok) {
+      setActivityFeedback({
+        type: 'error',
+        message: res.error ?? 'Gagal membatalkan pendaftaran.',
+      });
+      return;
+    }
+    setActivityFeedback({
+      type: 'success',
+      message: `Pendaftaran pada "${eventTitle}" berhasil dibatalkan.`,
+    });
   };
 
   return (
@@ -291,6 +252,20 @@ export function MyActivitiesPage() {
       </div>
 
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 flex flex-col gap-10">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-50 text-rose-700 text-xs sm:text-sm font-medium"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+        {loading && myPaymentRows.length === 0 && upcomingRows.length === 0 && (
+          <p className="text-sm text-zinc-500">
+            Memuat aktivitas dan tagihan Anda dari server...
+          </p>
+        )}
 
         {/* TAB: PAYMENTS */}
         {activeTab === 'payments' && (
@@ -556,6 +531,30 @@ export function MyActivitiesPage() {
               Kegiatan Mendatang
             </h2>
 
+            {activityFeedback && (
+              <div
+                role="status"
+                className={`flex items-start gap-2.5 px-4 py-3 rounded-lg text-xs sm:text-sm font-medium ${
+                  activityFeedback.type === 'success'
+                    ? 'bg-[#EEF6F1] text-[#006633]'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {activityFeedback.type === 'success' ? (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{activityFeedback.message}</span>
+              </div>
+            )}
+
             {upcomingRows.length === 0 ? (
               <div className="py-10 text-center flex flex-col items-center gap-3">
                 <p className="font-display text-base font-bold text-zinc-900">
@@ -611,6 +610,23 @@ export function MyActivitiesPage() {
                             <span>Bayar {formatRupiah(payRow.remaining_due)}</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </Link>
+                        )}
+                        {(!payRow || payRow.total_verified <= 0) && (
+                          <button
+                            type="button"
+                            disabled={cancellingRegId === reg.registration_id}
+                            onClick={() =>
+                              void handleCancelRegistration(
+                                reg.registration_id,
+                                meta.event?.title ?? 'Event',
+                              )
+                            }
+                            className="px-3 py-2 rounded-lg border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-50 disabled:opacity-50 transition-colors cursor-pointer"
+                          >
+                            {cancellingRegId === reg.registration_id
+                              ? 'Membatalkan...'
+                              : 'Batal'}
+                          </button>
                         )}
                       </div>
                     </div>
@@ -819,9 +835,10 @@ export function MyActivitiesPage() {
                     <div>
                       <button
                         type="submit"
-                        className="w-full sm:w-auto inline-flex items-center justify-center min-h-[42px] px-5 py-2 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green transition-colors cursor-pointer"
+                        disabled={submittingRating}
+                        className="w-full sm:w-auto inline-flex items-center justify-center min-h-[42px] px-5 py-2 rounded-lg bg-emerald-brand text-white text-sm font-semibold hover:bg-primary-green disabled:opacity-50 transition-colors cursor-pointer"
                       >
-                        Kirim Rating
+                        {submittingRating ? 'Mengirim...' : 'Kirim Rating'}
                       </button>
                     </div>
                   </form>

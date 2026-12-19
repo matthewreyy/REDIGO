@@ -20,6 +20,8 @@ export function PlayerHomePage() {
     getEventQuota,
     getPaymentStatus,
     getPlayerRatingSummary,
+    loading,
+    error,
   } = useRedigo();
 
   const currentUserId = session?.user_id ?? 0;
@@ -191,6 +193,19 @@ export function PlayerHomePage() {
       </section>
 
       <div className="w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 2xl:px-16 py-8 lg:py-12 flex flex-col gap-12">
+        {error && (
+          <div
+            role="alert"
+            className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium"
+          >
+            {error}
+          </div>
+        )}
+        {loading && openEvents.length === 0 && (
+          <p className="text-sm text-zinc-500">
+            Memuat jadwal kegiatan dari server...
+          </p>
+        )}
         {/* Asymmetric 2-Column Editorial Overview */}
         <section
           aria-label="Ringkasan utama"
